@@ -682,7 +682,7 @@ input.field-in,select.field-in{width:100%}
 .stale-note .link-btn{color:var(--warn);white-space:nowrap}
 /* yesterday gentle note */
 .yest-note{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 22px;padding:12px 15px;border-radius:12px;background:var(--paper2);border:1px solid var(--line2);font-size:13px;color:var(--soft);animation:softIn .4s ease}
-.yest-note .btn{margin-left:auto}
+.yest-note .yest-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-shrink:0}
 /* conversation title in timeline */
 .etitle{font-family:'Gowun Batang','Batang',serif;font-size:18px;font-weight:700;color:var(--ink);margin-bottom:4px}
 /* 대화 정리 접기 — 제목만 남기기 */
@@ -1026,7 +1026,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.105 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.106 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1657,10 +1657,11 @@ function renderBackupNote(){
 function renderYesterdayNote(today){
   const box=$('#yestNote');if(!box)return;
   const y=addDays(today,-1);const n=entriesOf(y).length;
-  if(n&&!state.summaries[y]){
+  if(n&&!state.summaries[y]&&state.settings.yestDismissed!==y){
     box.className='yest-note';
-    box.innerHTML=`<span>어제 남긴 기록 ${n}개가 있어요.</span><button class="btn sm" id="yestBtn"><svg class="icon sm"><use href="#i-wand"/></svg>어제 요약하기</button>`;
+    box.innerHTML=`<span>어제 남긴 기록 ${n}개가 있어요. 요약할까요?</span><span class="yest-actions"><button class="btn sm" id="yestBtn"><svg class="icon sm"><use href="#i-wand"/></svg>어제 요약하기</button><button class="btn ghost sm" id="yestDismiss">아니요</button></span>`;
     $('#yestBtn').onclick=()=>generateSummary(y);
+    $('#yestDismiss').onclick=()=>{state.settings.yestDismissed=y;scheduleSave();box.className='';box.innerHTML='';};
   } else {box.className='';box.innerHTML='';}
 }
 function summaryArray(v){
@@ -3164,7 +3165,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.105';
+const APP_VER='4.106';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
@@ -3185,7 +3186,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const FIREBASE_CONFIG={apiKey:"AIzaSyCHxER0mBk7iIZ2lnXVStVQ7VhIycWKTt8",authDomain:"heunjeok-d821e.firebaseapp.com",projectId:"heunjeok-d821e",storageBucket:"heunjeok-d821e.firebasestorage.app",messagingSenderId:"466690526331",appId:"1:466690526331:web:23d274d54edb9fa527a6de"};
 let fbApp=null,fbAuth=null,fbDb=null,snapUnsub=null,pushTimer=null,pushing=false,pushDirty=false;
 /* 의미 있는 설정만 해시로 감시 → 실제로 바뀔 때만 동기화 우선순위(updatedAt) 갱신 */
-function settingsHash(){try{const s=state.settings||{};return JSON.stringify({routine:s.routine,marks:s.marks,habits:s.habits,tags:s.tags,theme:s.theme,showTimelineTags:s.showTimelineTags,showTodos:s.showTodos,voiceAutoSave:s.voiceAutoSave,autoYesterday:s.autoYesterday});}catch(e){return'';}}
+function settingsHash(){try{const s=state.settings||{};return JSON.stringify({routine:s.routine,marks:s.marks,habits:s.habits,tags:s.tags,theme:s.theme,showTimelineTags:s.showTimelineTags,showTodos:s.showTodos,voiceAutoSave:s.voiceAutoSave,autoYesterday:s.autoYesterday,yestDismissed:s.yestDismissed});}catch(e){return'';}}
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.async=true;s.onload=res;s.onerror=()=>rej(new Error('load '+src));document.head.appendChild(s);});}
 async function ensureFirebase(){if(window.firebase&&window.firebase.firestore)return true;const b='https://www.gstatic.com/firebasejs/10.12.5/';await loadScript(b+'firebase-app-compat.js');await loadScript(b+'firebase-auth-compat.js');await loadScript(b+'firebase-firestore-compat.js');return !!(window.firebase&&window.firebase.firestore);}
 async function setupSync(){
