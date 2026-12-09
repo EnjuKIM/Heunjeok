@@ -575,6 +575,14 @@ mark{background:color-mix(in srgb,var(--gold) 32%,transparent);color:inherit;bor
 @media(max-width:720px){.set-row{flex-wrap:wrap;gap:10px}.set-row .lbl{flex:1 1 180px}.set-row .ctrl{flex:1 1 auto;max-width:100%}.set-row .ctrl .field-in{min-width:0;flex:1 1 140px;max-width:100%}.set-row .ctrl input[type=date]{flex:1 1 120px}}
 .field-in{border:1px solid var(--line);background:var(--paper2);border-radius:10px;padding:8px 11px;min-height:40px}
 input.field-in,select.field-in{width:100%}
+/* 일기 내보내기 — 날짜 범위(시작/끝)를 한 줄에 */
+.exp-ctrl{flex-direction:column;align-items:flex-end;gap:10px}
+.exp-range{display:flex;align-items:flex-end;gap:8px}
+.exp-range label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted);font-weight:600}
+.exp-range input.exp-date{width:150px;font-size:13.5px}
+.exp-tilde{color:var(--muted);align-self:center;padding-bottom:9px}
+.exp-btns{display:flex;gap:8px}
+@media(max-width:720px){.exp-ctrl{align-items:stretch;width:100%}.exp-range{flex-wrap:nowrap;width:100%}.exp-range label{flex:1 1 0}.exp-range input.exp-date{width:100%}.exp-btns{justify-content:flex-end}}
 .seg{display:inline-flex;background:var(--paper2);border-radius:10px;padding:3px;gap:2px}
 .seg button{padding:6px 12px;border-radius:8px;font-weight:600;font-size:12.5px;color:var(--muted)}
 .seg button.on{background:var(--paper);color:var(--accent);box-shadow:0 1px 5px rgba(0,0,0,.06)}
@@ -1020,13 +1028,13 @@ input.field-in,select.field-in{width:100%}
       <div class="ctrl"><label class="btn" for="importZip"><svg class="icon sm"><use href="#i-up"/></svg>ZIP 복원</label>
         <input type="file" id="importZip" accept=".zip,application/zip" class="hidden"></div></div>
     <div class="set-row"><div class="lbl"><b>일기 내보내기</b><p>기간을 한 번만 정하면 그 사이 전체를 한 번에 내보냅니다. PDF는 A4 가로·한 장에 2일(하루=반쪽), 인쇄 창에서 ‘PDF로 저장’을 고르면 돼요.</p></div>
-      <div class="ctrl"><input type="date" class="field-in" id="expFrom"><span style="color:var(--muted)">~</span><input type="date" class="field-in" id="expTo"><button class="btn" id="exportMd">Markdown</button><button class="btn" id="exportPdf"><svg class="icon sm"><use href="#i-down"/></svg>PDF 출력</button></div></div>
+      <div class="ctrl exp-ctrl"><div class="exp-range"><label>시작<input type="date" class="field-in exp-date" id="expFrom"></label><span class="exp-tilde">~</span><label>끝<input type="date" class="field-in exp-date" id="expTo"></label></div><div class="exp-btns"><button class="btn" id="exportMd">Markdown</button><button class="btn" id="exportPdf"><svg class="icon sm"><use href="#i-down"/></svg>PDF 출력</button></div></div></div>
     <div class="set-row"><div class="lbl"><b>휴지통</b><p>삭제한 기록은 30일간 보관됩니다. 여기서 복원하거나 완전히 지울 수 있어요.</p></div>
       <div class="ctrl"><button class="btn" id="openTrash">휴지통 열기 <span id="trashCount"></span></button></div></div>
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.107 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.108 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -3226,7 +3234,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.107';
+const APP_VER='4.108';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
