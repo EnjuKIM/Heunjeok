@@ -1019,14 +1019,14 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>ZIP 복원</b><p>흔적_backup_….zip 에서 되살립니다. (현재 데이터를 덮어씁니다)</p></div>
       <div class="ctrl"><label class="btn" for="importZip"><svg class="icon sm"><use href="#i-up"/></svg>ZIP 복원</label>
         <input type="file" id="importZip" accept=".zip,application/zip" class="hidden"></div></div>
-    <div class="set-row"><div class="lbl"><b>일기 내보내기 (Markdown)</b><p>기간을 정해 텍스트로 내보냅니다.</p></div>
-      <div class="ctrl"><input type="date" class="field-in" id="expFrom"><span style="color:var(--muted)">~</span><input type="date" class="field-in" id="expTo"><button class="btn" id="exportMd">내보내기</button></div></div>
+    <div class="set-row"><div class="lbl"><b>일기 내보내기</b><p>기간을 한 번만 정하면 그 사이 전체를 한 번에 내보냅니다. PDF는 A4 가로·한 장에 2일(하루=반쪽), 인쇄 창에서 ‘PDF로 저장’을 고르면 돼요.</p></div>
+      <div class="ctrl"><input type="date" class="field-in" id="expFrom"><span style="color:var(--muted)">~</span><input type="date" class="field-in" id="expTo"><button class="btn" id="exportMd">Markdown</button><button class="btn" id="exportPdf"><svg class="icon sm"><use href="#i-down"/></svg>PDF 출력</button></div></div>
     <div class="set-row"><div class="lbl"><b>휴지통</b><p>삭제한 기록은 30일간 보관됩니다. 여기서 복원하거나 완전히 지울 수 있어요.</p></div>
       <div class="ctrl"><button class="btn" id="openTrash">휴지통 열기 <span id="trashCount"></span></button></div></div>
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.106 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.107 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -3052,6 +3052,67 @@ $('#exportMd').onclick=()=>{
   download(`흔적_일기_${nowYmd()}.md`,buildMarkdown(from,to),'text/markdown;charset=utf-8');
   toast('마크다운으로 내보냈어요.');
 };
+/* ---------- PDF 출력: 기간 전체를 A4 가로·한 장에 2일(하루=반쪽)로 깔아 인쇄→PDF ---------- */
+function pdfPlain(s){
+  var t=String(s||'').replace(/\{\{[a-z]+:([\s\S]*?)\}\}/g,'$1').replace(/\*\*([\s\S]*?)\*\*/g,'$1').replace(/\+\+([\s\S]*?)\+\+/g,'$1').replace(/==([\s\S]*?)==/g,'$1').replace(/__([\s\S]*?)__/g,'$1');
+  return esc(t).replace(/\n/g,'<br>');
+}
+function pdfDayCard(date){
+  const d=parseYmd(date);
+  const head=`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 ${WK[d.getDay()]}요일`;
+  let body='';
+  const goods=goodOf(date);
+  if(goods.length)body+=`<div class="pc-good"><div class="pc-lbl">좋았던 것</div><ul>${goods.map(g=>`<li>${pdfPlain(g)}</li>`).join('')}</ul></div>`;
+  const ents=entriesOf(date).slice().sort((a,b)=>((b.time||'').localeCompare(a.time||''))||((b.createdAt||0)-(a.createdAt||0)));
+  body+='<div class="pc-tl">';
+  ents.forEach(e=>{
+    const isConv=e.type==='conversation';
+    const kind=isConv?'<div class="pc-kind">대화</div>':(e.type==='makeup'?'<div class="pc-kind">보완</div>':'');
+    let content;
+    if(isConv&&e.analysis)content=`<div class="pc-title">${pdfPlain(e.analysis.title||'대화 정리')}</div>`;
+    else if(isConv)content=`<div class="pc-text">${pdfPlain((e.original||'').slice(0,160))}${(e.original||'').length>160?'…':''}</div>`;
+    else content=`<div class="pc-text">${pdfPlain(e.original||'')}${(e.photos||[]).length?` <span class="pc-ph">(사진 ${e.photos.length})</span>`:''}</div>`;
+    const tags=(e.tags||[]).length?`<div class="pc-tags">${e.tags.map(t=>'#'+esc(t)).join(' ')}</div>`:'';
+    body+=`<div class="pc-row"><div class="pc-time">${esc(e.time||'시간미상')}${kind}</div><div class="pc-content">${content}${tags}</div></div>`;
+  });
+  body+='</div>';
+  return `<div class="day-card"><div class="pc-head">${esc(head)}</div><div class="pc-body">${body}</div></div>`;
+}
+function exportDiaryPdf(){
+  const from=$('#expFrom').value||'0000-01-01', to=$('#expTo').value||'9999-12-31';
+  const dates=[...new Set(activeEntries().map(e=>e.date))].filter(d=>d>=from&&d<=to).sort();
+  if(!dates.length){toast('그 기간에는 기록이 없어요.');return;}
+  let pages='';
+  for(let i=0;i<dates.length;i+=2)pages+=`<div class="print-page">${dates.slice(i,i+2).map(pdfDayCard).join('')}</div>`;
+  const css=`*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e4e2da;font-family:'Gowun Batang','Batang',serif;color:#26261f;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pdf-bar{position:sticky;top:0;z-index:5;background:#3a3a33;color:#f3f0e6;padding:10px 16px;font-family:system-ui,sans-serif;font-size:12.5px;line-height:1.5;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.pdf-bar button{background:#7a8a6a;color:#fff;border:0;border-radius:7px;padding:8px 18px;font-size:13px;cursor:pointer;font-family:inherit}
+.print-page{width:283mm;height:195mm;margin:12px auto;display:flex;gap:6mm;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+.day-card{flex:0 0 calc(50% - 3mm);max-width:calc(50% - 3mm);height:100%;display:flex;flex-direction:column;border:1px solid #d3cdbd;background:#fdfcf8;padding:9mm 8mm 7mm;overflow:hidden}
+.pc-head{flex:0 0 auto;font-weight:700;font-size:14px;padding-bottom:6px;margin-bottom:8px;border-bottom:1.6px solid #3a3a33}
+.pc-body{flex:1 1 auto;min-height:0;overflow:hidden;font-size:12px;line-height:1.55}
+.pc-good{margin-bottom:8px;padding-bottom:7px;border-bottom:1px dashed #cfc9b9}
+.pc-good .pc-lbl{font-size:.82em;font-weight:700;color:#5f7a4e}
+.pc-good ul{margin-top:3px;padding-left:16px}
+.pc-good li{margin:1px 0;word-break:keep-all}
+.pc-row{display:flex;gap:9px;padding:4px 0}
+.pc-time{flex:0 0 36px;text-align:right;font-family:system-ui,sans-serif;font-size:.72em;color:#8c8c80;padding-top:3px;line-height:1.35}
+.pc-kind{font-size:.92em;color:#aaab9d;margin-top:1px}
+.pc-content{flex:1 1 0;min-width:0;border-left:1px solid #ddd8c9;padding-left:10px}
+.pc-title{font-weight:700}
+.pc-text{white-space:pre-wrap;word-break:keep-all}
+.pc-ph{font-family:system-ui,sans-serif;font-size:.8em;color:#9a9a8c}
+.pc-tags{font-family:system-ui,sans-serif;font-size:.72em;color:#9a9a8c;margin-top:2px}
+@media print{@page{size:A4 landscape;margin:7mm}body{background:#fff}.pdf-bar{display:none}.print-page{margin:0;box-shadow:none;break-after:page;page-break-after:always}.print-page:last-child{break-after:auto;page-break-after:auto}}`;
+  const afit=`(function(){function fit(c){var b=c.querySelector('.pc-body');if(!b)return;b.style.fontSize='';var fs=parseFloat(getComputedStyle(b).fontSize)||12,g=0;while(b.scrollHeight>b.clientHeight+1&&fs>6.5&&g<80){fs-=0.5;b.style.fontSize=fs+'px';g++;}}function run(){document.querySelectorAll('.day-card').forEach(fit);}run();window.addEventListener('load',run);setTimeout(run,600);}())`;
+  const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>흔적 일기 ${esc(from)} ~ ${esc(to)}</title><link href="https://fonts.googleapis.com/css2?family=Gowun+Batang&display=swap" rel="stylesheet"><style>${css}</style></head><body><div class="pdf-bar"><button onclick="window.print()">🖨 PDF로 저장 / 인쇄</button><span>인쇄 창에서 — 대상: ‘PDF로 저장’, 용지: A4, 방향: 가로. 한 장에 2일(하루 = A4 가로 반쪽) · 총 ${dates.length}일 · ${Math.ceil(dates.length/2)}장</span></div>${pages}<script>${afit}<\/script></body></html>`;
+  const w=window.open('','_blank');
+  if(!w){toast('팝업이 차단됐어요. 주소창 오른쪽의 팝업 허용을 눌러 켠 뒤 다시 시도해주세요.');return;}
+  w.document.open();w.document.write(html);w.document.close();
+  toast(`${dates.length}일 · ${Math.ceil(dates.length/2)}장으로 폈어요. 새 창에서 ‘PDF로 저장’을 누르세요.`);
+}
+$('#exportPdf').onclick=exportDiaryPdf;
 /* ---------- ZIP (store-only) backup — no library ---------- */
 let _crcT=null;
 function crc32(u8){if(!_crcT){_crcT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);_crcT[n]=c>>>0;}}
@@ -3165,7 +3226,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.106';
+const APP_VER='4.107';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
