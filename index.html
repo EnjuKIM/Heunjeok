@@ -1034,7 +1034,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.110 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.111 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1349,8 +1349,9 @@ function migrate(){let ch=false;
   if(ch)scheduleSave();
 }
 function purgeTrash(){const cut=Date.now()-TRASH_DAYS*86400000;const gone=state.entries.filter(e=>e.deletedAt&&e.deletedAt<cut);
-  if(gone.length){gone.forEach(e=>(e.photos||[]).forEach(p=>delPhoto(p.id)));state.entries=state.entries.filter(e=>!(e.deletedAt&&e.deletedAt<cut));scheduleSave();}
-  if((state.notes||[]).some(n=>n.deletedAt&&n.deletedAt<cut)){state.notes=state.notes.filter(n=>!(n.deletedAt&&n.deletedAt<cut));scheduleSave();}}
+  if(gone.length){gone.forEach(e=>{(e.photos||[]).forEach(p=>delPhoto(p.id));tombSet('ent',e.id);});state.entries=state.entries.filter(e=>!(e.deletedAt&&e.deletedAt<cut));state.lastDeleteAt=Date.now();scheduleSave();}
+  const goneN=(state.notes||[]).filter(n=>n.deletedAt&&n.deletedAt<cut);
+  if(goneN.length){goneN.forEach(n=>tombSet('note',n.id));state.notes=state.notes.filter(n=>!(n.deletedAt&&n.deletedAt<cut));state.lastDeleteAt=Date.now();scheduleSave();}}
 /* keyword -> suggested tag */
 const TAG_HINTS={운동:['달리기','런닝','헬스','운동','스쿼트','조깅','산책'],공부:['공부','강의','독서','시험','읽었'],
  일:['회사','업무','출근','퇴근','근무','회의','미팅','프로젝트'],소설:['소설','원고','퇴고','집필','공모','문학','단편'],
@@ -2844,8 +2845,11 @@ function emptyTrash(){
   if(!total){toast('휴지통이 비어 있어요.');return;}
   if(!confirm(`휴지통의 ${total}개를 모두 완전히 삭제할까요?\n되돌릴 수 없습니다.`))return;
   es.forEach(e=>(e.photos||[]).forEach(p=>delPhoto(p.id)));
+  es.forEach(e=>tombSet('ent',e.id));
+  ns.forEach(n=>tombSet('note',n.id));
   state.entries=state.entries.filter(e=>!e.deletedAt);
   state.notes=(state.notes||[]).filter(n=>!n.deletedAt);
+  state.lastDeleteAt=Date.now();
   scheduleSave();openTrash();refreshCurrent();renderSettings();toast('휴지통을 비웠어요.');
 }
 function openTrash(){
@@ -2866,9 +2870,9 @@ function openTrash(){
   $('#trashBody').innerHTML=(emptyBar+entryRows+noteRows)||`<div class="empty">${icon('i-trash')}<b>휴지통이 비어 있어요.</b></div>`;
   const _ea=$('#trashEmptyAll');if(_ea)_ea.onclick=emptyTrash;
   $$('#trashBody [data-restore]').forEach(b=>b.onclick=()=>{const e=findEntry(b.dataset.restore);if(e){e.deletedAt=null;markDayStale(e.date);scheduleSave();openTrash();refreshCurrent();renderSettings();toast('복원했어요.');}});
-  $$('#trashBody [data-purge]').forEach(b=>b.onclick=()=>{const e=findEntry(b.dataset.purge);if(e&&confirm('이 기록을 완전히 삭제할까요? 되돌릴 수 없습니다.')){(e.photos||[]).forEach(p=>delPhoto(p.id));state.entries=state.entries.filter(x=>x.id!==e.id);scheduleSave();openTrash();refreshCurrent();renderSettings();toast('완전히 삭제했어요.');}});
+  $$('#trashBody [data-purge]').forEach(b=>b.onclick=()=>{const e=findEntry(b.dataset.purge);if(e&&confirm('이 기록을 완전히 삭제할까요? 되돌릴 수 없습니다.')){(e.photos||[]).forEach(p=>delPhoto(p.id));tombSet('ent',e.id);state.entries=state.entries.filter(x=>x.id!==e.id);state.lastDeleteAt=Date.now();scheduleSave();openTrash();refreshCurrent();renderSettings();toast('완전히 삭제했어요.');}});
   $$('#trashBody [data-nrestore]').forEach(b=>b.onclick=()=>{const n=findNote(b.dataset.nrestore);if(n){n.deletedAt=null;n.updatedAt=Date.now();scheduleSave();openTrash();if(currentView==='notes')renderNotes();renderSettings();toast('복원했어요.');}});
-  $$('#trashBody [data-npurge]').forEach(b=>b.onclick=()=>{const n=findNote(b.dataset.npurge);if(n&&confirm('이 서랍 노트를 완전히 삭제할까요? 되돌릴 수 없습니다.')){state.notes=(state.notes||[]).filter(x=>x.id!==n.id);scheduleSave();openTrash();if(currentView==='notes')renderNotes();renderSettings();toast('완전히 삭제했어요.');}});
+  $$('#trashBody [data-npurge]').forEach(b=>b.onclick=()=>{const n=findNote(b.dataset.npurge);if(n&&confirm('이 서랍 노트를 완전히 삭제할까요? 되돌릴 수 없습니다.')){tombSet('note',n.id);state.notes=(state.notes||[]).filter(x=>x.id!==n.id);state.lastDeleteAt=Date.now();scheduleSave();openTrash();if(currentView==='notes')renderNotes();renderSettings();toast('완전히 삭제했어요.');}});
   openModal('#trashModal');
 }
 /* live suggest update while typing original */
@@ -3242,7 +3246,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.110';
+const APP_VER='4.111';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
@@ -3433,14 +3437,14 @@ function mergeDocs(a,b){
   a=a||{};b=b||{};
   const out={version:3};
   out.tomb=mergeTomb(a.tomb,b.tomb);
-  out.entries=mergeEntries(a.entries,b.entries);
+  out.entries=mergeEntries(a.entries,b.entries).filter(e=>{const tb=out.tomb['ent:'+e.id];return !tb||(e.updatedAt||e.createdAt||0)>tb;});
   out.summaries=mergeByTime(a.summaries,b.summaries,'generatedAt');
   out.weekly=mergeByTime(a.weekly,b.weekly,'generatedAt');
   out.todos=mergeTodos(a.todos,b.todos);
   out.good=mergeGood(a.good,b.good);
   for(const k in out.good){out.good[k]=out.good[k].filter(txt=>!out.tomb['good:'+k+'|'+txt]);if(!out.good[k].length)delete out.good[k];}
   out.important=mergeImportant(a.important,b.important);
-  out.notes=mergeEntries(a.notes,b.notes);
+  out.notes=mergeEntries(a.notes,b.notes).filter(n=>{const tb=out.tomb['note:'+n.id];return !tb||(n.updatedAt||n.createdAt||0)>tb;});
   out.routineLog=mergeRoutineLog(a.routineLog,b.routineLog);
   out.ddays=mergeById(a.ddays,b.ddays).filter(x=>!(x&&out.tomb['dday:'+x.id]));
   out.comments=mergeComments(a.comments,b.comments);
