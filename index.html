@@ -200,6 +200,24 @@ h1,h2,h3{font-family:'Gowun Batang','Batang',serif;font-weight:700}
 .todo-count{margin-left:4px;font-weight:700;color:var(--muted)}
 #todoSection.collapsed .todo-list,#todoSection.collapsed .todo-add{display:none}
 .day-todos .section-label{margin-top:4px}
+/* 고정 루틴 (매일 반복 할 일 — 체크만, 목록 편집 가능) */
+.routine-fix{margin-top:8px;margin-bottom:2px}
+.rfx-head{display:flex;align-items:center;gap:7px;padding:0 2px 1px}
+.rfx-title{font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--accent-2)}
+.rfx-count{font-size:11.5px;font-weight:700;color:var(--muted)}
+.rfx-edit{margin-left:auto;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 11px;font-weight:700;cursor:pointer;background:none}
+.rfx-edit:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.routine-fix.editing .rfx-edit{color:var(--accent);border-color:var(--accent)}
+.rfx-ico{font-size:.95em}
+.rfx-addbar{margin-top:5px;display:flex;gap:6px;align-items:center}
+.rfx-addbar input{flex:1;min-width:0;border:none;border-bottom:1px dashed var(--line);background:none;padding:8px 4px;font-size:13.5px;color:var(--ink)}
+.rfx-addbar input::placeholder{color:var(--muted)}
+.rfx-addbar input:focus{border-bottom-color:color-mix(in srgb,var(--accent) 50%,var(--line));outline:none}
+.rfx-addbtn{flex:none;font-size:12px;font-weight:700;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:7px;padding:6px 12px;background:none;cursor:pointer}
+.rfx-addbtn:hover{background:var(--accent-soft)}
+.rfx-empty{font-size:12px;color:var(--muted);padding:4px 4px}
+.routine-fix:not(.editing) .rfx-addbar{display:none}
+#todoSection.collapsed .routine-fix{display:none}
 /* 오늘 좋았던 것 */
 #goodSection{margin:4px 0 8px}
 #goodSection:not(.collapsed) .todo-chev{transform:rotate(90deg)}
@@ -880,6 +898,11 @@ input.field-in,select.field-in{width:100%}
   <div id="todaySummary"></div>
   <section id="todoSection">
     <div class="section-label todo-head"><button class="todo-toggle" id="todoToggle" type="button"><svg class="icon sm todo-chev"><use href="#i-chev"/></svg>오늘 할 일<span class="todo-count" id="todoCount"></span></button><button class="todo-carry hidden" id="todoCarry" type="button"></button></div>
+    <div class="routine-fix" id="routineFix">
+      <div class="rfx-head"><span class="rfx-title">고정 루틴</span><span class="rfx-count" id="rfxCount"></span><button class="rfx-edit" id="rfxEditToggle" type="button">편집</button></div>
+      <div class="todo-list" id="rfxList"></div>
+      <div class="rfx-addbar" id="rfxAddBar"><input id="rfxInput" placeholder="＋ 매일 반복할 일" autocomplete="off" enterkeyhint="done"><button class="rfx-addbtn" id="rfxAddBtn" type="button">추가</button></div>
+    </div>
     <div class="todo-list" id="todoList"></div>
     <div class="todo-add"><input id="todoInput" placeholder="＋ 할 일 추가" autocomplete="off" enterkeyhint="done"></div>
   </section>
@@ -943,7 +966,7 @@ input.field-in,select.field-in{width:100%}
 </section>
 <!-- ALL TODOS -->
 <section class="view" id="view-todos">
-  <div class="viewhead"><div class="eyebrow">할 일</div><h2>할 일 모아보기</h2><p>모든 날의 <b>일회성 할 일</b>을 한눈에. 매일 반복하는 규칙은 계획표의 '하루 약속'에 있어요.</p></div>
+  <div class="viewhead"><div class="eyebrow">할 일</div><h2>할 일 모아보기</h2><p>모든 날의 <b>일회성 할 일</b>을 한눈에. 매일 반복하는 일은 '오늘 할 일'의 <b>고정 루틴</b>(= 계획표의 '하루 약속')에서 등록·체크해요.</p></div>
   <div class="tagfilter" id="todoFilterBar"></div>
   <div id="todosBody"></div>
 </section>
@@ -1034,7 +1057,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.111 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.112 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1510,6 +1533,7 @@ function renderTodos(){
   if(!state.settings.showTodos){sec.classList.add('hidden');return;}
   sec.classList.remove('hidden');
   sec.classList.toggle('collapsed',!!state.settings.todosCollapsed);
+  renderRoutineFix();
   const date=nowYmd();
   const _trank=t=>(t.migrated||t.missed)?2:(t.done?1:0);
   const list=todosOf(date).slice().sort((a,b)=>(_trank(a)-_trank(b))||((a.createdAt||0)-(b.createdAt||0)));
@@ -1541,6 +1565,31 @@ function renderTodos(){
 $('#todoInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();addTodo(e.target.value);e.target.value='';}});
 $('#todoCarry').onclick=carryTodos;
 $('#todoToggle').onclick=()=>{state.settings.todosCollapsed=!state.settings.todosCollapsed;scheduleSave();renderTodos();};
+/* 고정 루틴: 매일 반복 할 일. 목록은 settings.habits(계획표 '하루 약속'과 공유), 체크는 routineLog에 날짜별 저장 → 매일 리셋 */
+let rfxEditing=false;
+function renderRoutineFix(){
+  const wrap=$('#routineFix');if(!wrap)return;
+  wrap.classList.toggle('editing',rfxEditing);
+  const et=$('#rfxEditToggle');if(et)et.textContent=rfxEditing?'완료':'편집';
+  const date=nowYmd();
+  const H=state.settings.habits||[];
+  const done=routineDone(date);
+  const cnt=$('#rfxCount');if(cnt){const un=H.filter(h=>!done[h.id]).length;cnt.textContent=H.length?(un?String(un):'✓'):'';}
+  const box=$('#rfxList');if(!box)return;
+  if(!H.length){box.innerHTML=`<div class="rfx-empty">${rfxEditing?'아래에 매일 반복할 일을 적어 추가하세요.':'‘편집’을 눌러 매일 반복할 일을 등록해두면, 매일 여기 떠요.'}</div>`;return;}
+  if(rfxEditing){
+    box.innerHTML=H.map(h=>`<div class="todo-item rfx-editrow" data-rfx="${h.id}"><div class="todo-text pre" data-rfxedit="${h.id}" title="눌러서 수정">${esc(h.label)}</div><button class="todo-del" data-rfxdel="${h.id}" aria-label="삭제">${icon('i-x')}</button></div>`).join('');
+    box.querySelectorAll('[data-rfxedit]').forEach(el=>el.onclick=()=>{const h=(state.settings.habits||[]).find(x=>x.id===el.dataset.rfxedit);if(!h)return;inlineEditStart(el,h.label,v=>{if(v&&v!==h.label){h.label=v;scheduleSave();}renderRoutineFix();});});
+    box.querySelectorAll('[data-rfxdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.rfxdel;state.settings.habits=(state.settings.habits||[]).filter(x=>x.id!==id);scheduleSave();renderRoutineFix();if(currentView==='plan')renderPlan();});
+  }else{
+    box.innerHTML=H.map(h=>{const d=!!done[h.id];return `<div class="todo-item${d?' done':''}" data-rfx="${h.id}"><button class="todo-check" data-rfxcheck="${h.id}" aria-label="완료">${icon('i-check')}</button><div class="todo-text">${h.icon?`<span class="rfx-ico">${esc(h.icon)}</span> `:''}${esc(h.label)}</div></div>`;}).join('');
+    box.querySelectorAll('[data-rfxcheck]').forEach(b=>b.onclick=()=>{toggleRoutineDone(date,b.dataset.rfxcheck);renderRoutineFix();if(currentView==='plan'){renderPlanCheck();renderPlanTracker();renderPlanHistory();}});
+  }
+}
+function rfxAdd(){const inp=$('#rfxInput');if(!inp)return;const t=(inp.value||'').trim();if(!t)return;(state.settings.habits||(state.settings.habits=[])).push({id:uid(),label:t,icon:''});inp.value='';scheduleSave();renderRoutineFix();if(currentView==='plan')renderPlan();}
+(function(){const et=$('#rfxEditToggle');if(et)et.onclick=()=>{rfxEditing=!rfxEditing;renderRoutineFix();};
+  const ri=$('#rfxInput');if(ri)ri.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();rfxAdd();}});
+  const ra=$('#rfxAddBtn');if(ra)ra.onclick=rfxAdd;})();
 /* ---------- 오늘 좋았던 것 (감사·알아차리기, 3줄이면 충분) ---------- */
 function goodOf(date){return (state.good&&state.good[date])||[];}
 function saveGoodFor(date,arr){if(!state.good)state.good={};if(arr.length)state.good[date]=arr;else delete state.good[date];scheduleSave();}
@@ -3246,7 +3295,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.111';
+const APP_VER='4.112';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
