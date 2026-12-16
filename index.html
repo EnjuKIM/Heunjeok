@@ -224,6 +224,35 @@ h1,h2,h3{font-family:'Gowun Batang','Batang',serif;font-weight:700}
 #goodSection.collapsed .todo-list,#goodSection.collapsed .todo-add{display:none}
 #shopSection:not(.collapsed) .todo-chev{transform:rotate(90deg)}
 #shopSection.collapsed .todo-list,#shopSection.collapsed .todo-add{display:none}
+/* 무소비·소비 기록 (쇼핑 리스트 하위) */
+.nospend{margin-top:11px;padding-top:10px;border-top:1px dashed var(--line)}
+#shopSection.collapsed .nospend{display:none}
+.ns-head{display:flex;align-items:center;gap:7px;padding:0 2px 1px}
+.ns-title{font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--accent-2)}
+.ns-streak{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--accent)}
+.ns-none{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;margin:4px 0 7px;padding:8px;font-size:13px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer}
+.ns-none:hover{color:var(--soft);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.nospend.noneday .ns-none{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.ns-row{display:flex;align-items:center;gap:8px;padding:3px 2px}
+.ns-ch{flex:none;width:56px;font-size:13px;color:var(--soft)}
+.ns-amt{flex:1;min-width:0;border:none;border-bottom:1px dashed var(--line);background:none;padding:6px 4px;font-size:14.5px;color:var(--ink);text-align:right}
+.ns-amt::placeholder{color:var(--muted)}
+.ns-amt:focus{border-bottom-color:color-mix(in srgb,var(--accent) 50%,var(--line));outline:none}
+.ns-row.has .ns-ch{color:var(--ink);font-weight:600}
+.ns-won{flex:none;font-size:12px;color:var(--muted);width:14px}
+.nospend.noneday .ns-amt{opacity:.4}
+.ns-total{display:flex;align-items:baseline;justify-content:space-between;margin-top:9px;padding:8px 4px 0;border-top:1px solid var(--line)}
+.ns-total .lbl{font-size:12px;color:var(--muted)}
+.ns-total .val{font-size:16px;font-weight:700;color:var(--ink);font-family:'Gowun Batang','Batang',serif}
+.ns-week{display:flex;gap:4px;margin-top:10px}
+.ns-day{flex:1;text-align:center;line-height:1.4}
+.ns-day .d{display:block;font-size:9.5px;color:var(--muted);letter-spacing:.02em}
+.ns-day .m{display:block;height:17px;font-size:12px;line-height:17px;color:var(--muted)}
+.ns-day.off .m{color:var(--accent)}
+.ns-day.spent .m{color:var(--gold);font-weight:700}
+.ns-day.today .d{color:var(--accent);font-weight:700}
+.ns-tally{margin-top:10px;font-size:11px;line-height:1.75;color:var(--muted)}
+.ns-tally b{color:var(--soft);font-weight:700}
 .good-item{display:flex;align-items:flex-start;gap:9px;padding:7px 4px;border-radius:8px}
 .good-item:hover{background:var(--paper2)}
 .good-dot{flex:none;color:var(--gold);font-weight:700;margin-top:1px;width:14px;text-align:center}
@@ -915,6 +944,13 @@ input.field-in,select.field-in{width:100%}
     <div class="section-label todo-head"><button class="todo-toggle" id="shopToggle" type="button"><svg class="icon sm todo-chev"><use href="#i-chev"/></svg>쇼핑 리스트<span class="todo-count" id="shopCount"></span></button></div>
     <div class="todo-list" id="shopList"></div>
     <div class="todo-add"><input id="shopInput" placeholder="＋ 살 것 추가" autocomplete="off" enterkeyhint="done"></div>
+    <div class="nospend" id="nospendBox">
+      <div class="ns-head"><span class="ns-title">무소비 · 소비 기록</span><span class="ns-streak" id="nsStreak"></span></div>
+      <div class="ns-grid" id="nsGrid"></div>
+      <div class="ns-total" id="nsTotal"></div>
+      <div class="ns-week" id="nsWeek"></div>
+      <div class="ns-tally" id="nsTally"></div>
+    </div>
   </section>
   <div class="section-label" id="todayFeedLabel">오늘의 기록</div>
   <div id="todayFeed"></div>
@@ -1057,7 +1093,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.112 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.113 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1270,6 +1306,7 @@ function defaultDoc(){return {
   ddays:[],
   comments:{},
   shopping:{},
+  spendLog:{},
   tomb:{},
   lastDeleteAt:0,
   settings:{apiKey:'',model:'',theme:'auto',lastBackupAt:0,updatedAt:0,
@@ -1294,6 +1331,7 @@ function docStamp(d){
   for(const e of es){if(e.updatedAt>s)s=e.updatedAt;if(e.deletedAt>s)s=e.deletedAt;if(e.createdAt>s)s=e.createdAt;}
   const td=(d&&d.todos)||{};for(const k in td){for(const t of (td[k]||[])){if(t.updatedAt>s)s=t.updatedAt;if(t.createdAt>s)s=t.createdAt;}}
   const shd=(d&&d.shopping)||{};for(const k in shd){for(const t of (shd[k]||[])){if(t.updatedAt>s)s=t.updatedAt;if(t.createdAt>s)s=t.createdAt;}}
+  const sp=(d&&d.spendLog)||{};for(const k in sp){if(sp[k]&&sp[k].at>s)s=sp[k].at;}
   const sm=(d&&d.summaries)||{};for(const k in sm){if(sm[k]&&sm[k].generatedAt>s)s=sm[k].generatedAt;}
   if(d&&d.lastDeleteAt>s)s=d.lastDeleteAt;
   return s;
@@ -1358,6 +1396,7 @@ function migrate(){let ch=false;
   if(!state.ddays){state.ddays=[];ch=true;}
   if(!state.comments){state.comments={};ch=true;}
   if(!state.shopping||Array.isArray(state.shopping)){const _os=Array.isArray(state.shopping)?state.shopping:[];state.shopping={};if(_os.length)state.shopping[nowYmd()]=_os;ch=true;}
+  if(!state.spendLog){state.spendLog={};ch=true;}
   if(!state.tomb){state.tomb={};ch=true;}
   if(!state.settings.routine){state.settings.routine=defaultDoc().settings.routine;ch=true;}
   if(!((state.settings.routineVer||0)>=2)){state.settings.routine=defaultDoc().settings.routine;state.settings.marks=defaultDoc().settings.marks;state.settings.routineVer=2;ch=true;}
@@ -1627,9 +1666,71 @@ function renderShopping(){
   box.querySelectorAll('[data-shcheck]').forEach(b=>b.onclick=()=>toggleShop(b.dataset.shcheck));
   box.querySelectorAll('[data-shdel]').forEach(b=>b.onclick=()=>delShop(b.dataset.shdel));
   box.querySelectorAll('[data-shedit]').forEach(el=>el.onclick=()=>{const it=shopOf(date).find(x=>x.id===el.dataset.shedit);if(!it)return;inlineEditStart(el,it.text,v=>{if(v&&v!==it.text){it.text=v;it.updatedAt=Date.now();saveShopFor(date,shopOf(date));}renderShopping();});});
+  renderNoSpend();
 }
 $('#shopInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();addShop(e.target.value);e.target.value='';}});
 $('#shopToggle').onclick=()=>{state.settings.shopCollapsed=!state.settings.shopCollapsed;scheduleSave();renderShopping();};
+/* ---------- 무소비 · 소비 기록 (쇼핑 하위 — 채널별 금액 · 하루 총액 · 무소비 N일차) ---------- */
+const SPEND_CH=[{k:'coupang',label:'쿠팡'},{k:'kurly',label:'컬리'},{k:'baemin',label:'배민'},{k:'naver',label:'네이버'},{k:'offline',label:'그외 오프'}];
+function spendRec(date){return (state.spendLog&&state.spendLog[date])||null;}
+function spendEnsure(date){if(!state.spendLog)state.spendLog={};if(!state.spendLog[date])state.spendLog[date]={none:0,amts:{},at:0};if(!state.spendLog[date].amts)state.spendLog[date].amts={};return state.spendLog[date];}
+function spendTotal(date){const r=spendRec(date);if(!r||!r.amts)return 0;let s=0;for(const k in r.amts)s+=(+r.amts[k]||0);return s;}
+function isNoSpend(date){const r=spendRec(date);return !!(r&&r.none&&spendTotal(date)===0);}
+function wonFmt(n){return (Math.round(+n||0)).toLocaleString('ko-KR');}
+function setSpendAmt(date,k,raw){
+  const rec=spendEnsure(date);
+  const v=Math.max(0,Math.round(parseFloat(String(raw).replace(/[^0-9.]/g,''))||0));
+  if(v>0){rec.amts[k]=v;rec.none=0;}else{delete rec.amts[k];}
+  rec.at=Date.now();
+  scheduleSave();
+  updateSpendDerived(date);
+}
+function toggleNoSpend(date){
+  const rec=spendEnsure(date);
+  if(isNoSpend(date)){rec.none=0;}else{rec.none=1;rec.amts={};}
+  rec.at=Date.now();
+  scheduleSave();
+  renderNoSpend();
+}
+function noSpendStreak(){
+  const d=new Date();d.setHours(12,0,0,0);
+  if(!isNoSpend(ymd(d)))d.setDate(d.getDate()-1);
+  let n=0,guard=0;
+  while(guard++<4000){if(isNoSpend(ymd(d))){n++;d.setDate(d.getDate()-1);}else break;}
+  return n;
+}
+function monthSpend(){
+  const now=new Date(),y=now.getFullYear(),m=now.getMonth();
+  const by={};SPEND_CH.forEach(c=>by[c.k]=0);let total=0,noneDays=0;
+  for(const k in (state.spendLog||{})){
+    const d=parseYmd(k);if(d.getFullYear()!==y||d.getMonth()!==m)continue;
+    total+=spendTotal(k);if(isNoSpend(k))noneDays++;
+    const r=state.spendLog[k];if(r&&r.amts)for(const ch in r.amts)if(by[ch]!==undefined)by[ch]+=(+r.amts[ch]||0);
+  }
+  return {by,total,noneDays};
+}
+function renderNoSpend(){
+  const box=$('#nospendBox');if(!box)return;
+  const date=nowYmd(),rec=spendRec(date),none=isNoSpend(date);
+  box.classList.toggle('noneday',none);
+  const grid=$('#nsGrid');if(!grid)return;
+  grid.innerHTML=`<button class="ns-none" id="nsNoneBtn" type="button"></button>`+
+    SPEND_CH.map(c=>{const v=rec&&rec.amts&&rec.amts[c.k]?rec.amts[c.k]:'';return `<label class="ns-row${v?' has':''}"><span class="ns-ch">${c.label}</span><input class="ns-amt" inputmode="numeric" autocomplete="off" data-ch="${c.k}" placeholder="0" value="${v}"><span class="ns-won">원</span></label>`;}).join('');
+  const nb=$('#nsNoneBtn');if(nb)nb.onclick=()=>toggleNoSpend(date);
+  grid.querySelectorAll('.ns-amt').forEach(inp=>{inp.oninput=()=>{const clean=inp.value.replace(/[^0-9]/g,'');if(clean!==inp.value)inp.value=clean;setSpendAmt(date,inp.dataset.ch,clean);};});
+  updateSpendDerived(date);
+}
+function updateSpendDerived(date){
+  const box=$('#nospendBox');if(!box)return;
+  const none=isNoSpend(date),t=spendTotal(date);
+  box.classList.toggle('noneday',none);
+  box.querySelectorAll('.ns-amt').forEach(inp=>{inp.closest('.ns-row').classList.toggle('has',!!inp.value);});
+  const nb=$('#nsNoneBtn');if(nb)nb.textContent=none?'🚫 무소비 — 오늘은 안 썼어요 ✓':'🚫 오늘 무소비 (안 씀)';
+  const n=noSpendStreak(),st=$('#nsStreak');if(st)st.textContent=n>0?`무소비 ${n}일차`:'';
+  const tot=$('#nsTotal');if(tot)tot.innerHTML=`<span class="lbl">하루 총액</span><span class="val">${none?'무소비 · 0원':wonFmt(t)+'원'}</span>`;
+  const wk=$('#nsWeek');if(wk){let cells='';const today=new Date();today.setHours(12,0,0,0);for(let i=6;i>=0;i--){const dd=new Date(today);dd.setDate(dd.getDate()-i);const k=ymd(dd),off=isNoSpend(k),sp=spendTotal(k)>0;cells+=`<div class="ns-day ${off?'off':(sp?'spent':'')}${i===0?' today':''}"><span class="d">${WK[dd.getDay()]}</span><span class="m">${off?'🚫':(sp?'·':'')}</span></div>`;}wk.innerHTML=cells;}
+  const ms=monthSpend(),ty=$('#nsTally');if(ty)ty.innerHTML=`이번 달 · 무소비 <b>${ms.noneDays}일</b> · 합계 <b>${wonFmt(ms.total)}원</b><br>${SPEND_CH.map(c=>`${c.label} ${wonFmt(ms.by[c.k])}`).join(' · ')}`;
+}
 /* ---------- 그날의 흔적 (5년 일기 — 오늘 화면에 연도별로 쌓아 보기) ---------- */
 function otdClip(s,n){s=stripRich(String(s||'')).replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n)+'…':s;}
 function otdFirst(v,n){for(const x of summaryArray(v)){const t=otdClip(x,n);if(t)return t;}return '';}
@@ -3295,7 +3396,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.112';
+const APP_VER='4.113';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
@@ -3475,6 +3576,7 @@ function mergeByTime(a,b,tk){const out={};const ks=new Set([...Object.keys(a||{}
 function _todoMax(arr){let m=0;(arr||[]).forEach(t=>{const v=Math.max(t.updatedAt||0,t.createdAt||0);if(v>m)m=v;});return m;}
 function mergeTodos(a,b){const out={};const ks=new Set([...Object.keys(a||{}),...Object.keys(b||{})]);ks.forEach(k=>{const x=(a||{})[k],y=(b||{})[k];out[k]=(x&&y)?(_todoMax(y)>_todoMax(x)?y:x):(x||y);});return out;}
 function mergeRoutineLog(a,b){const out={};const ks=new Set([...Object.keys(a||{}),...Object.keys(b||{})]);ks.forEach(k=>{out[k]=Object.assign({},(a||{})[k]||{},(b||{})[k]||{});});return out;}
+function mergeSpendLog(a,b){const out={};const ks=new Set([...Object.keys(a||{}),...Object.keys(b||{})]);ks.forEach(k=>{const x=(a||{})[k],y=(b||{})[k];out[k]=(x&&y)?(((y.at||0)>(x.at||0))?y:x):(x||y);});return out;}
 function mergeGood(a,b){const out={};const ks=new Set([...Object.keys(a||{}),...Object.keys(b||{})]);ks.forEach(k=>{const u=[...new Set([...((a||{})[k]||[]),...((b||{})[k]||[])])];if(u.length)out[k]=u;});return out;}
 function mergeImportant(a,b){return Object.assign({},a||{},b||{});}
 function mergeById(a,b){const m=new Map();(a||[]).forEach(x=>{if(x&&x.id)m.set(x.id,x);});(b||[]).forEach(x=>{if(x&&x.id&&!m.has(x.id))m.set(x.id,x);});return [...m.values()];}
@@ -3495,6 +3597,7 @@ function mergeDocs(a,b){
   out.important=mergeImportant(a.important,b.important);
   out.notes=mergeEntries(a.notes,b.notes).filter(n=>{const tb=out.tomb['note:'+n.id];return !tb||(n.updatedAt||n.createdAt||0)>tb;});
   out.routineLog=mergeRoutineLog(a.routineLog,b.routineLog);
+  out.spendLog=mergeSpendLog(a.spendLog,b.spendLog);
   out.ddays=mergeById(a.ddays,b.ddays).filter(x=>!(x&&out.tomb['dday:'+x.id]));
   out.comments=mergeComments(a.comments,b.comments);
   for(const k in out.comments){out.comments[k]=out.comments[k].filter(c=>!(c&&out.tomb['cmt:'+c.id]));if(!out.comments[k].length)delete out.comments[k];}
