@@ -185,6 +185,8 @@ h1,h2,h3{font-family:'Gowun Batang','Batang',serif;font-weight:700}
 .todo-item.missed{opacity:.5}
 .todo-item.missed .todo-text{color:var(--muted)}
 .miss-mark{flex:none;width:20px;height:20px;margin-top:1px;display:grid;place-items:center;color:var(--muted);font-weight:700;font-size:16px}
+.rfx-markbtn{background:none;border:none;cursor:pointer;padding:0}
+.rfx-markbtn:hover{color:var(--soft)}
 .todo-del:hover{background:var(--paper);color:var(--red)}
 .todo-add{margin-top:4px}
 .todo-add input{width:100%;border:none;border-bottom:1px dashed var(--line);background:none;padding:9px 4px;font-size:14px;color:var(--ink)}
@@ -1172,7 +1174,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.119 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.120 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1389,6 +1391,7 @@ function defaultDoc(){return {
   important:{},
   notes:[],
   routineLog:{},
+  routineMiss:{},
   ddays:[],
   comments:{},
   shopping:{},
@@ -1480,6 +1483,7 @@ function migrate(){let ch=false;
   if(!state.important){state.important={};ch=true;}
   if(!state.notes){state.notes=[];ch=true;}
   if(!state.routineLog){state.routineLog={};ch=true;}
+  if(!state.routineMiss){state.routineMiss={};ch=true;}
   if(!state.ddays){state.ddays=[];ch=true;}
   if(!state.comments){state.comments={};ch=true;}
   if(!state.shopping||Array.isArray(state.shopping)){const _os=Array.isArray(state.shopping)?state.shopping:[];state.shopping={};if(_os.length)state.shopping[nowYmd()]=_os;ch=true;}
@@ -1701,7 +1705,8 @@ function renderRoutineFix(){
   const date=nowYmd();
   const H=state.settings.habits||[];
   const done=routineDone(date);
-  const cnt=$('#rfxCount');if(cnt){const un=H.filter(h=>!done[h.id]).length;cnt.textContent=H.length?(un?String(un):'✓'):'';}
+  const missed=routineMissed(date);
+  const cnt=$('#rfxCount');if(cnt){const un=H.filter(h=>!done[h.id]&&!missed[h.id]).length;cnt.textContent=H.length?(un?String(un):'✓'):'';}
   const box=$('#rfxList');if(!box)return;
   if(!H.length){box.innerHTML=`<div class="rfx-empty">${rfxEditing?'아래에 매일 반복할 일을 적어 추가하세요.':'‘편집’을 눌러 매일 반복할 일을 등록해두면, 매일 여기 떠요.'}</div>`;return;}
   if(rfxEditing){
@@ -1709,8 +1714,12 @@ function renderRoutineFix(){
     box.querySelectorAll('[data-rfxedit]').forEach(el=>el.onclick=()=>{const h=(state.settings.habits||[]).find(x=>x.id===el.dataset.rfxedit);if(!h)return;inlineEditStart(el,h.label,v=>{if(v&&v!==h.label){h.label=v;scheduleSave();}renderRoutineFix();});});
     box.querySelectorAll('[data-rfxdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.rfxdel;state.settings.habits=(state.settings.habits||[]).filter(x=>x.id!==id);scheduleSave();renderRoutineFix();if(currentView==='plan')renderPlan();});
   }else{
-    box.innerHTML=H.map(h=>{const d=!!done[h.id];return `<div class="todo-item${d?' done':''}" data-rfx="${h.id}"><button class="todo-check" data-rfxcheck="${h.id}" aria-label="완료">${icon('i-check')}</button><div class="todo-text">${h.icon?`<span class="rfx-ico">${esc(h.icon)}</span> `:''}${esc(h.label)}</div><button class="rfx-pin" type="button" data-rfxunpin="${h.id}" title="눌러서 고정 해제" aria-label="고정 해제">${icon('i-pin')}</button></div>`;}).join('');
+    box.innerHTML=H.map(h=>{const d=!!done[h.id];const m=!d&&!!missed[h.id];
+      const mark=m?`<button class="miss-mark rfx-markbtn" data-rfxmiss="${h.id}" aria-label="오늘 못함 해제" title="오늘 못함 — 눌러서 되돌리기">–</button>`:`<button class="todo-check" data-rfxcheck="${h.id}" aria-label="완료">${icon('i-check')}</button>`;
+      const act=(!d&&!m)?`<button class="todo-miss" data-rfxmiss="${h.id}" aria-label="오늘 못함" title="오늘 못함">–</button>`:'';
+      return `<div class="todo-item${d?' done':''}${m?' missed':''}" data-rfx="${h.id}">${mark}<div class="todo-text">${h.icon?`<span class="rfx-ico">${esc(h.icon)}</span> `:''}${esc(h.label)}</div>${act}<button class="rfx-pin" type="button" data-rfxunpin="${h.id}" title="눌러서 고정 해제" aria-label="고정 해제">${icon('i-pin')}</button></div>`;}).join('');
     box.querySelectorAll('[data-rfxcheck]').forEach(b=>b.onclick=()=>{toggleRoutineDone(date,b.dataset.rfxcheck);renderRoutineFix();if(currentView==='plan'){renderPlanCheck();renderPlanTracker();renderPlanHistory();}});
+    box.querySelectorAll('[data-rfxmiss]').forEach(b=>b.onclick=()=>{toggleRoutineMiss(date,b.dataset.rfxmiss);renderRoutineFix();if(currentView==='plan'){renderPlanCheck();renderPlanTracker();renderPlanHistory();}});
     box.querySelectorAll('[data-rfxunpin]').forEach(b=>b.onclick=()=>{const id=b.dataset.rfxunpin;const h=(state.settings.habits||[]).find(x=>x.id===id);if(!h)return;if(confirm(`'${h.label}'\n고정 루틴에서 뺄까요?`)){state.settings.habits=(state.settings.habits||[]).filter(x=>x.id!==id);scheduleSave();renderRoutineFix();if(currentView==='plan')renderPlan();toast('고정 루틴에서 뺐어요.');}});
   }
 }
@@ -2110,7 +2119,10 @@ function wrapLabel(str,max){str=String(str==null?'':str).trim();if(!str)return['
   const mid=Math.ceil(str.length/2);return[str.slice(0,mid),str.slice(mid)];}
 let planDate=null;
 function routineDone(date){return (state.routineLog&&state.routineLog[date])||{};}
-function toggleRoutineDone(date,id){const lg=state.routineLog||(state.routineLog={});const d=lg[date]||(lg[date]={});if(d[id])delete d[id];else d[id]=1;if(!Object.keys(d).length)delete lg[date];scheduleSave();}
+function routineMissed(date){return (state.routineMiss&&state.routineMiss[date])||{};}
+function _rlClear(map,date,id){const m=state[map]&&state[map][date];if(m&&m[id]){delete m[id];if(!Object.keys(m).length)delete state[map][date];}}
+function toggleRoutineDone(date,id){const lg=state.routineLog||(state.routineLog={});const d=lg[date]||(lg[date]={});if(d[id])delete d[id];else{d[id]=1;_rlClear('routineMiss',date,id);}if(!Object.keys(d).length)delete lg[date];scheduleSave();}
+function toggleRoutineMiss(date,id){const lg=state.routineMiss||(state.routineMiss={});const d=lg[date]||(lg[date]={});if(d[id])delete d[id];else{d[id]=1;_rlClear('routineLog',date,id);}if(!Object.keys(d).length)delete lg[date];scheduleSave();}
 function ringEdge(cx,cy,r,t1,t2){let e=t2;if(e<=t1)e+=24;const lg=(e-t1)>12?1:0;const[x1,y1]=ringXY(cx,cy,r,t1),[x2,y2]=ringXY(cx,cy,r,e);const f=n=>n.toFixed(1);return `M${f(x1)} ${f(y1)} A${r} ${r} 0 ${lg} 1 ${f(x2)} ${f(y2)}`;}
 function catSvg(x,y,deg){const f=n=>n.toFixed(1);return `<g class="ring-cat" opacity="0.9" transform="translate(${f(x)},${f(y)}) rotate(${f(deg)}) scale(0.92)"><ellipse cx="0" cy="0.5" rx="8" ry="4.2"/><circle cx="8.6" cy="-1.6" r="3.3"/><path d="M6.3 -3.9 L6 -7.3 L8.7 -4.5 Z"/><path d="M9.3 -4.3 L11 -7 L11.1 -3.8 Z"/><path class="ring-cat-l" d="M-8 -0.6 Q-15 -3 -12.6 -9.2"/><path class="ring-cat-l" d="M6.2 3.6 L9.6 7.8 M4.4 3.8 L2.3 7.9 M-4 3.8 L-1.2 7.9 M-6.1 3.6 L-9.2 7.8"/></g>`;}
 function planDoneCount(date){const d=state.routineLog&&state.routineLog[date];return d?Object.keys(d).length:0;}
@@ -3552,7 +3564,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.119';
+const APP_VER='4.120';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
@@ -3664,7 +3676,7 @@ async function onCloudSnap(snap){
   if($$('.modal.open').length){pendingCloud=cloud;return;} // 편집 중이면 창 닫힐 때 반영
   applyCloud(cloud);
 }
-function fullSig(d){return docSig(d)+':'+Object.keys((d&&d.routineLog)||{}).length+':'+((d&&d.ddays)||[]).length+':'+((d&&d.settings&&d.settings.updatedAt)||0);}
+function fullSig(d){return docSig(d)+':'+Object.keys((d&&d.routineLog)||{}).length+':'+Object.keys((d&&d.routineMiss)||{}).length+':'+((d&&d.ddays)||[]).length+':'+((d&&d.settings&&d.settings.updatedAt)||0);}
 async function applyCloud(cloud){
   const before=fullSig(state);
   const merged=mergeDocs(cloudPayload(),cloud);
@@ -3753,6 +3765,7 @@ function mergeDocs(a,b){
   out.important=mergeImportant(a.important,b.important);
   out.notes=mergeEntries(a.notes,b.notes).filter(n=>{const tb=out.tomb['note:'+n.id];return !tb||(n.updatedAt||n.createdAt||0)>tb;});
   out.routineLog=mergeRoutineLog(a.routineLog,b.routineLog);
+  out.routineMiss=mergeRoutineLog(a.routineMiss,b.routineMiss);
   out.spendLog=mergeSpendLog(a.spendLog,b.spendLog);
   out.ddays=mergeById(a.ddays,b.ddays).filter(x=>!(x&&out.tomb['dday:'+x.id]));
   out.comments=mergeComments(a.comments,b.comments);
