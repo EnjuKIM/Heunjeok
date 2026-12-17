@@ -209,8 +209,11 @@ h1,h2,h3{font-family:'Gowun Batang','Batang',serif;font-weight:700}
 .rfx-edit:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 .routine-fix.editing .rfx-edit{color:var(--accent);border-color:var(--accent)}
 .rfx-ico{font-size:.95em}
-.rfx-pin{flex:none;align-self:center;color:var(--accent-2);opacity:.78;transform:rotate(16deg);margin-left:3px}
-.rfx-pin .icon{width:13px;height:13px}
+.rfx-pin{flex:none;align-self:center;color:var(--accent-2);opacity:.78;margin-left:1px;background:none;border:none;cursor:pointer;padding:5px 7px;border-radius:8px;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+.rfx-pin .icon{width:13px;height:13px;transform:rotate(16deg);transition:transform .15s}
+.rfx-pin:hover{opacity:1;color:var(--accent);background:var(--accent-soft)}
+.rfx-pin:hover .icon{transform:rotate(16deg) translateY(-1px)}
+.rfx-pin:active .icon{transform:rotate(0deg) translateY(1px)}
 .todo-item.done .rfx-pin{opacity:.45}
 .rfx-addbar{margin-top:5px;display:flex;gap:6px;align-items:center}
 .rfx-addbar input{flex:1;min-width:0;border:none;border-bottom:1px dashed var(--line);background:none;padding:8px 4px;font-size:13.5px;color:var(--ink)}
@@ -1169,7 +1172,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.118 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.119 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1706,8 +1709,9 @@ function renderRoutineFix(){
     box.querySelectorAll('[data-rfxedit]').forEach(el=>el.onclick=()=>{const h=(state.settings.habits||[]).find(x=>x.id===el.dataset.rfxedit);if(!h)return;inlineEditStart(el,h.label,v=>{if(v&&v!==h.label){h.label=v;scheduleSave();}renderRoutineFix();});});
     box.querySelectorAll('[data-rfxdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.rfxdel;state.settings.habits=(state.settings.habits||[]).filter(x=>x.id!==id);scheduleSave();renderRoutineFix();if(currentView==='plan')renderPlan();});
   }else{
-    box.innerHTML=H.map(h=>{const d=!!done[h.id];return `<div class="todo-item${d?' done':''}" data-rfx="${h.id}"><button class="todo-check" data-rfxcheck="${h.id}" aria-label="완료">${icon('i-check')}</button><div class="todo-text">${h.icon?`<span class="rfx-ico">${esc(h.icon)}</span> `:''}${esc(h.label)}</div><span class="rfx-pin" aria-hidden="true" title="고정 루틴">${icon('i-pin')}</span></div>`;}).join('');
+    box.innerHTML=H.map(h=>{const d=!!done[h.id];return `<div class="todo-item${d?' done':''}" data-rfx="${h.id}"><button class="todo-check" data-rfxcheck="${h.id}" aria-label="완료">${icon('i-check')}</button><div class="todo-text">${h.icon?`<span class="rfx-ico">${esc(h.icon)}</span> `:''}${esc(h.label)}</div><button class="rfx-pin" type="button" data-rfxunpin="${h.id}" title="눌러서 고정 해제" aria-label="고정 해제">${icon('i-pin')}</button></div>`;}).join('');
     box.querySelectorAll('[data-rfxcheck]').forEach(b=>b.onclick=()=>{toggleRoutineDone(date,b.dataset.rfxcheck);renderRoutineFix();if(currentView==='plan'){renderPlanCheck();renderPlanTracker();renderPlanHistory();}});
+    box.querySelectorAll('[data-rfxunpin]').forEach(b=>b.onclick=()=>{const id=b.dataset.rfxunpin;const h=(state.settings.habits||[]).find(x=>x.id===id);if(!h)return;if(confirm(`'${h.label}'\n고정 루틴에서 뺄까요?`)){state.settings.habits=(state.settings.habits||[]).filter(x=>x.id!==id);scheduleSave();renderRoutineFix();if(currentView==='plan')renderPlan();toast('고정 루틴에서 뺐어요.');}});
   }
 }
 function rfxAdd(){const inp=$('#rfxInput');if(!inp)return;const t=(inp.value||'').trim();if(!t)return;(state.settings.habits||(state.settings.habits=[])).push({id:uid(),label:t,icon:''});inp.value='';scheduleSave();renderRoutineFix();if(currentView==='plan')renderPlan();}
@@ -3548,7 +3552,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.118';
+const APP_VER='4.119';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
