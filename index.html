@@ -244,6 +244,8 @@ h1,h2,h3{font-family:'Gowun Batang','Batang',serif;font-weight:700}
 .ns-none{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;margin:4px 0 7px;padding:8px;font-size:13px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer}
 .ns-none:hover{color:var(--soft);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
 .nospend.noneday .ns-none{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.ns-none:disabled{cursor:default;opacity:.55;color:var(--muted);border-color:var(--line2);background:var(--paper2)}
+.ns-none:disabled:hover{color:var(--muted);border-color:var(--line2)}
 .ns-row{display:flex;align-items:center;gap:8px;padding:3px 2px}
 .ns-ch{flex:none;width:56px;font-size:13px;color:var(--soft)}
 .ns-amt{flex:1;min-width:0;border:none;border-bottom:1px dashed var(--line);background:none;padding:6px 4px;font-size:14.5px;color:var(--ink);text-align:right}
@@ -1220,7 +1222,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.121 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.122 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1896,7 +1898,7 @@ function updateSpendDerived(date){
   const box=$('#nospendBox');if(!box)return;
   const none=isNoSpend(date),t=spendTotal(date);
   box.classList.toggle('noneday',none);
-  const nb=$('#nsNoneBtn');if(nb)nb.textContent=none?'🚫 무소비 — 오늘은 안 썼어요 ✓':'🚫 오늘 무소비 (안 씀)';
+  const nb=$('#nsNoneBtn');if(nb){if(t>0){nb.disabled=true;nb.textContent='😢 오늘은 소비한 날';}else{nb.disabled=false;nb.textContent=none?'🚫 무소비 — 오늘은 안 썼어요 ✓':'🚫 오늘 무소비 (안 씀)';}}
   const n=noSpendStreak(),st=$('#nsStreak');if(st)st.textContent=n>0?`무소비 ${n}일차`:'';
   const tot=$('#nsTotal');if(tot)tot.innerHTML=`<span class="lbl">하루 총액</span><span class="val">${none?'무소비 · 0원':wonFmt(t)+'원'}</span>`;
   const wk=$('#nsWeek');if(wk){let cells='';const today=new Date();today.setHours(12,0,0,0);for(let i=6;i>=0;i--){const dd=new Date(today);dd.setDate(dd.getDate()-i);const k=ymd(dd),off=isNoSpend(k),sp=spendTotal(k)>0;cells+=`<div class="ns-day ${off?'off':(sp?'spent':'')}${i===0?' today':''}"><span class="d">${WK[dd.getDay()]}</span><span class="m">${off?'🚫':(sp?'·':'')}</span></div>`;}wk.innerHTML=cells;}
@@ -1914,7 +1916,8 @@ function renderSpendDayModal(){
   const chChips=chs.map(c=>`<button type="button" class="sd-chip${sdmDraft.ch===c.id?' on':''}" data-chip="${c.id}">${esc(c.label)}</button>`).join('')+`<button type="button" class="sd-chip add" id="sdChipAdd"><svg class="icon sm"><use href="#i-plus"/></svg>추가</button>`;
   const payChips=SPEND_PAY.map(p=>`<button type="button" class="sd-payopt${sdmDraft.pay===p.id?' on':''}" data-pay="${p.id}">${esc(p.label)}</button>`).join('');
   const manageRows=chs.map(c=>`<div class="sd-mrow"><input class="sd-rename" autocomplete="off" data-ch="${c.id}" value="${esc(c.label)}"><button class="sd-del" type="button" data-ch="${c.id}" aria-label="삭제">${icon('i-trash')}</button></div>`).join('');
-  body.innerHTML=`<button class="ns-none sd-none" id="sdmNone" type="button">${none?'🚫 무소비 — 안 썼어요 ✓':'🚫 무소비 (안 씀)'}</button>
+  const spent=spendTotal(date)>0;
+  body.innerHTML=`<button class="ns-none sd-none" id="sdmNone" type="button"${spent?' disabled':''}>${spent?'😢 오늘은 소비한 날':(none?'🚫 무소비 — 안 썼어요 ✓':'🚫 무소비 (안 씀)')}</button>
    <div class="sd-items${none?' muted':''}">${listRows}</div>
    <div class="sd-total"><span>하루 총액</span><b id="sdmTotal">${none?'무소비 · 0원':wonFmt(spendTotal(date))+'원'}</b></div>
    <div class="sd-form">
@@ -3646,7 +3649,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.121';
+const APP_VER='4.122';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
