@@ -137,6 +137,15 @@ h1,h2,h3{font-family:'Gowun Batang','Batang',serif;font-weight:700}
 .entry:hover .eedit{opacity:1}
 .eedit:hover{background:var(--paper2);color:var(--soft)}
 .etag-btn{right:34px;font-weight:700;font-size:15px}
+.eprint{position:absolute;right:6px;bottom:2px;width:26px;height:26px;border-radius:7px;color:var(--muted);display:grid;place-items:center;background:none;border:none;cursor:pointer;opacity:0;transition:opacity .15s}
+.eprint .icon{width:15px;height:15px}
+.entry:hover .eprint{opacity:.85}
+.eprint:hover{background:var(--paper2);color:var(--soft);opacity:1}
+.pr-hint{font-size:12.5px;color:var(--muted);line-height:1.5;margin:0 0 12px}
+.pr-preview{display:flex;justify-content:center;margin:0 0 14px}
+.pr-preview img{width:232px;max-width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(20,20,18,.14)}
+.pr-btns{display:flex;gap:9px}
+.pr-btns .btn{flex:1;justify-content:center}
 .tagmenu{position:fixed;z-index:70;display:none;flex-direction:column;gap:9px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 44px rgba(20,20,18,.24);padding:12px 13px;width:min(280px,90vw);max-height:56vh;overflow:auto}
 .tagmenu.open{display:flex;animation:riseIn .16s ease}
 .tagmenu .tm-title{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.06em}
@@ -603,6 +612,7 @@ button.rt-cell{cursor:pointer}
 @media(max-width:720px){.pe-row{grid-template-columns:auto auto auto auto 1fr}.pe-label{grid-column:1/-1;order:-1}.pm-row{grid-template-columns:auto auto auto auto 1fr}.pm-label{grid-column:1/-1;order:-1}}
 @media(max-width:720px){.todo-del{opacity:1}}
 .memo .eedit{display:none}
+.memo .eprint{display:none}
 html:not(.memo) .ebody{padding-right:66px}
 .mini{width:30px;height:30px;border-radius:8px;color:var(--muted);display:grid;place-items:center}
 .mini:hover{background:var(--paper2);color:var(--soft)}
@@ -943,6 +953,7 @@ input.field-in,select.field-in{width:100%}
   .th-ko{font-size:18px}
   .entry{grid-template-columns:46px 20px 1fr;padding-bottom:20px}
   .eedit{opacity:1}
+  .eprint{opacity:.8}
   .dec{grid-template-columns:1fr auto;gap:6px}
   .dec .d-date{grid-column:1/-1}
   .day{min-height:60px;padding:7px 2px 5px;gap:4px}
@@ -972,6 +983,7 @@ input.field-in,select.field-in{width:100%}
 <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14 4 6 6L8 22H2v-6L14 4Zm-9 11 6 6"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></symbol>
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m0 0 5-5m-5 5-5-5M4 19h16"/></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V8m0 0 5 5m-5-5-5 5M4 5h16"/></symbol>
@@ -1222,7 +1234,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.122 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.123 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1312,6 +1324,12 @@ input.field-in,select.field-in{width:100%}
   <header class="dhead"><div><h3>소비 상세</h3><div class="sub" id="sdmSub"></div></div>
     <button class="iconbtn close" aria-label="닫기"><svg class="icon"><use href="#i-x"/></svg></button></header>
   <div class="dbody" id="sdmBody"></div>
+</article></div>
+<!-- Print one entry (mini thermal printer) -->
+<div class="modal" id="printModal"><article class="dialog">
+  <header class="dhead"><div><h3>미니 프린터로 인쇄</h3><div class="sub">감열지(58mm)에 맞춘 조각</div></div>
+    <button class="iconbtn close" aria-label="닫기"><svg class="icon"><use href="#i-x"/></svg></button></header>
+  <div class="dbody" id="printBody"></div>
 </article></div>
 <!-- Trash -->
 <div class="modal" id="trashModal"><article class="dialog wide">
@@ -1603,6 +1621,7 @@ function entryHtml(e,opts={}){
     <div class="ebody">${inner}${tags}</div>
     <button class="eedit etag-btn" data-tagmenu="${e.id}" aria-label="태그 달기" title="태그">#</button>
     <button class="eedit" data-edit="${e.id}" aria-label="수정">${icon('i-edit')}</button>
+    <button class="eprint" data-print="${e.id}" aria-label="인쇄" title="미니 프린터로 인쇄">${icon('i-print')}</button>
   </div>`;
 }
 function deUser(s){return String(s||'').replace(/^\s*사용자(께서|가|는|이|의|을|를|도)?\s+/,'').trim();}
@@ -3331,11 +3350,90 @@ function openDay(date,focusId){
 function addDayLine(){const v=$('#dayQuick').value.trim();if(!v)return;const e=addEntry({type:'line',date:dayModalDate,time:dayModalDate===nowYmd()?hm(new Date()):'',original:v});applyAutoTags(e);scheduleSave();openDay(dayModalDate);refreshCurrent();toast('추가했어요.')}
 $('#dayMakeup').onclick=()=>{closeModal('#dayModal');openMakeup(dayModalDate)};
 $('#daySummarize').onclick=()=>{generateSummary(dayModalDate);};
+/* ---------- 한 기록만 미니 감열 프린터로 인쇄 (응급 백업용) ---------- */
+function entryPlain(t){
+  let s=String(t||'');
+  s=s.replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/g,m=>m); // 수식은 그대로 둠
+  s=s.replace(/\{\{(?:red|blue|green|gold):([\s\S]*?)\}\}/g,'$1');
+  s=s.replace(/\*\*([\s\S]+?)\*\*/g,'$1').replace(/\+\+([\s\S]+?)\+\+/g,'$1').replace(/__([\s\S]+?)__/g,'$1');
+  s=s.split('\n').map(line=>{
+    let m=line.match(/^\s*#{1,6}[ \t]+(.*)$/); if(m)return m[1];
+    if(/^[ \t]*([-*_])\1{2,}[ \t]*$/.test(line))return '────────────';
+    m=line.match(/^[ \t]*[-*+][ \t]+(.*)$/); if(m)return '· '+m[1];
+    return line;
+  }).join('\n');
+  return s.replace(/\s+$/,'');
+}
+function slipDateStr(d){const a=(String(d||'')).split('-').map(Number);if(a.length<3||!a[0])return String(d||'');const dt=new Date(a[0],a[1]-1,a[2]);return `${a[0]}년 ${a[1]}월 ${a[2]}일 (${WK[dt.getDay()]})`;}
+const SLIP_FONT='"Noto Sans KR","Malgun Gothic",system-ui,-apple-system,sans-serif';
+function buildSlipCanvas(e){
+  const W=384, PAD=20, maxW=W-PAD*2;
+  const dateF=`bold 23px ${SLIP_FONT}`, metaF=`16px ${SLIP_FONT}`, bodyF=`23px ${SLIP_FONT}`, tagF=`17px ${SLIP_FONT}`;
+  const meas=document.createElement('canvas').getContext('2d');
+  function wrap(text,font){meas.font=font;const out=[];String(text).split('\n').forEach(para=>{if(para===''){out.push('');return;}let line='';for(const ch of para){const t=line+ch;if(line&&meas.measureText(t).width>maxW){out.push(line);line=ch;}else line=t;}out.push(line);});return out;}
+  const bodyText=entryPlain(e.original)||'(내용 없음)';
+  const bodyLines=wrap(bodyText,bodyF);
+  const hasPhotos=(e.photos||[]).length>0;
+  const tagsStr=(e.tags||[]).length?e.tags.map(t=>'#'+t).join(' '):'';
+  const tagLines=tagsStr?wrap(tagsStr,tagF):[];
+  const lh=34, dh=32, th=26, timeH=22;
+  let h=PAD + dh + (e.time?timeH:4) + 2/*divider*/ + 14 + bodyLines.length*lh;
+  if(hasPhotos)h+=th;
+  if(tagLines.length)h+=10+tagLines.length*th;
+  h+=12 + 22/*footer*/ + PAD;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=Math.max(Math.round(h),140);
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,cv.height);
+  ctx.fillStyle='#000';ctx.textBaseline='top';
+  let y=PAD;
+  ctx.font=dateF;ctx.fillText(slipDateStr(e.date),PAD,y);y+=dh;
+  if(e.time){ctx.font=metaF;ctx.fillText(e.time,PAD,y);y+=timeH;}
+  else y+=4;
+  ctx.fillRect(PAD,y,maxW,2);y+=14;
+  ctx.font=bodyF;bodyLines.forEach(l=>{ctx.fillText(l,PAD,y);y+=lh;});
+  if(hasPhotos){ctx.font=metaF;ctx.fillText('(사진 '+(e.photos||[]).length+'장은 인쇄에 포함되지 않아요)',PAD,y+2);y+=th;}
+  if(tagLines.length){y+=8;ctx.font=tagF;tagLines.forEach(l=>{ctx.fillText(l,PAD,y);y+=th;});}
+  y+=12;ctx.font=metaF;ctx.fillText('— 흔적',PAD,y);
+  return cv;
+}
+let _slipName='흔적.png';
+function openEntryPrint(id){
+  const e=findEntry(id);if(!e){toast('기록을 찾지 못했어요');return;}
+  const cv=buildSlipCanvas(e);
+  const url=cv.toDataURL('image/png');
+  _slipName='흔적_'+(e.date||'')+'.png';
+  const body=$('#printBody');
+  body.innerHTML=`<p class="pr-hint">손으로 쓴 다이어리에 붙이는 응급용이에요. <b>저장·공유</b>로 프린터 앱에서 열어 인쇄하거나, <b>인쇄</b>를 눌러주세요. (사진은 빠지고 글씨만 나와요)</p>
+   <div class="pr-preview"><img src="${url}" alt="인쇄 미리보기"></div>
+   <div class="pr-btns"><button class="btn primary" id="prShare" type="button">저장 · 공유</button><button class="btn" id="prPrint" type="button">인쇄</button></div>`;
+  $('#prShare').onclick=()=>shareSlip(cv);
+  $('#prPrint').onclick=()=>printSlip(url);
+  openModal('#printModal');
+}
+function shareSlip(cv){
+  const name=_slipName||'흔적.png';
+  cv.toBlob(async blob=>{
+    if(!blob){toast('이미지를 만들지 못했어요');return;}
+    try{
+      const file=new File([blob],name,{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'흔적'});return;}
+    }catch(err){if(err&&err.name==='AbortError')return;}
+    try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('이미지로 저장했어요 · 프린터 앱에서 열어 인쇄하세요');}
+    catch(e2){toast('저장을 지원하지 않는 환경이에요');}
+  },'image/png');
+}
+function printSlip(url){
+  const w=window.open('','_blank');
+  if(!w){toast('팝업이 막혀 있어요 · 저장·공유를 이용해 주세요');return;}
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>흔적</title><style>@page{size:58mm auto;margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:58mm}</style></head><body><img src="'+url+'" onload="setTimeout(function(){window.focus();window.print();},60)"></body></html>');
+  w.document.close();
+}
 /* ---------- delegated clicks (edit/analyze in feeds) ---------- */
 document.addEventListener('click',e=>{
   const pz=e.target.closest('.photo-print img[data-photo]');if(pz){openLightbox(pz.getAttribute('data-photo'));return;}
   const tg=e.target.closest('[data-tagmenu]');if(tg){openTagMenu(tg.dataset.tagmenu,tg);return;}
   const ed=e.target.closest('[data-edit]');if(ed){openEntry(ed.dataset.edit);return;}
+  const pr=e.target.closest('[data-print]');if(pr){openEntryPrint(pr.dataset.print);return;}
   const an=e.target.closest('[data-analyze]');if(an){analyzeEntry(an.dataset.analyze);return;}
   const fd=e.target.closest('[data-efold]');if(fd){toggleEntryFold(fd.dataset.efold,fd.closest('.entry'));return;}
   // 메모 모드: 버튼이 숨겨져 있으니 기록을 탭하면 수정 열기
@@ -3649,7 +3747,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.122';
+const APP_VER='4.123';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
