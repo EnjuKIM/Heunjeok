@@ -1234,7 +1234,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.123 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.124 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -3366,12 +3366,28 @@ function entryPlain(t){
 }
 function slipDateStr(d){const a=(String(d||'')).split('-').map(Number);if(a.length<3||!a[0])return String(d||'');const dt=new Date(a[0],a[1]-1,a[2]);return `${a[0]}년 ${a[1]}월 ${a[2]}일 (${WK[dt.getDay()]})`;}
 const SLIP_FONT='"Noto Sans KR","Malgun Gothic",system-ui,-apple-system,sans-serif';
+/* 인쇄할 본문: 대화를 AI로 정리한 기록이면 원문 대신 '정리본'(제목+항목)을 쓴다. \u0001 로 시작하는 줄은 소제목(굵게). */
+function entrySlipText(e){
+  if(e&&e.type==='conversation'&&e.analysis){
+    const a=e.analysis, out=[];
+    if(a.title){const t=entryPlain(a.title).trim();if(t)out.push('\u0001'+t);}
+    ANALYSIS_KEYS.forEach(([k,label])=>{
+      const arr=(a[k]||[]).filter(Boolean);if(!arr.length)return;
+      out.push('');out.push('\u0001'+label);
+      arr.forEach(x=>{const t=entryPlain(k==='quotes'?x:deUser(x)).trim();if(t)out.push('· '+t);});
+    });
+    const s=out.join('\n').replace(/^\n+/,'');
+    if(s)return s;
+  }
+  return entryPlain(e.original)||(e.summary?entryPlain(e.summary):'');
+}
 function buildSlipCanvas(e){
   const W=384, PAD=20, maxW=W-PAD*2;
   const dateF=`bold 23px ${SLIP_FONT}`, metaF=`16px ${SLIP_FONT}`, bodyF=`23px ${SLIP_FONT}`, tagF=`17px ${SLIP_FONT}`;
   const meas=document.createElement('canvas').getContext('2d');
   function wrap(text,font){meas.font=font;const out=[];String(text).split('\n').forEach(para=>{if(para===''){out.push('');return;}let line='';for(const ch of para){const t=line+ch;if(line&&meas.measureText(t).width>maxW){out.push(line);line=ch;}else line=t;}out.push(line);});return out;}
-  const bodyText=entryPlain(e.original)||'(내용 없음)';
+  const headF=`bold 23px ${SLIP_FONT}`;
+  const bodyText=entrySlipText(e)||'(내용 없음)';
   const bodyLines=wrap(bodyText,bodyF);
   const hasPhotos=(e.photos||[]).length>0;
   const tagsStr=(e.tags||[]).length?e.tags.map(t=>'#'+t).join(' '):'';
@@ -3390,7 +3406,7 @@ function buildSlipCanvas(e){
   if(e.time){ctx.font=metaF;ctx.fillText(e.time,PAD,y);y+=timeH;}
   else y+=4;
   ctx.fillRect(PAD,y,maxW,2);y+=14;
-  ctx.font=bodyF;bodyLines.forEach(l=>{ctx.fillText(l,PAD,y);y+=lh;});
+  bodyLines.forEach(l=>{if(l.charCodeAt(0)===1){ctx.font=headF;l=l.slice(1);}else ctx.font=bodyF;ctx.fillText(l,PAD,y);y+=lh;});
   if(hasPhotos){ctx.font=metaF;ctx.fillText('(사진 '+(e.photos||[]).length+'장은 인쇄에 포함되지 않아요)',PAD,y+2);y+=th;}
   if(tagLines.length){y+=8;ctx.font=tagF;tagLines.forEach(l=>{ctx.fillText(l,PAD,y);y+=th;});}
   y+=12;ctx.font=metaF;ctx.fillText('— 흔적',PAD,y);
@@ -3747,7 +3763,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.123';
+const APP_VER='4.124';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
