@@ -146,6 +146,7 @@ h1,h2,h3{font-family:'Gowun Batang','Batang',serif;font-weight:700}
 .pr-preview img{width:232px;max-width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(20,20,18,.14)}
 .pr-btns{display:flex;gap:9px}
 .pr-btns .btn{flex:1;justify-content:center}
+.pr-save{width:100%;justify-content:center}
 .tagmenu{position:fixed;z-index:70;display:none;flex-direction:column;gap:9px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 44px rgba(20,20,18,.24);padding:12px 13px;width:min(280px,90vw);max-height:56vh;overflow:auto}
 .tagmenu.open{display:flex;animation:riseIn .16s ease}
 .tagmenu .tm-title{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.06em}
@@ -1247,7 +1248,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.127 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.128 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -3528,9 +3529,11 @@ function openEntryPrint(id){
   const url=cv.toDataURL('image/png');
   _slipName='흔적_'+(e.date||'')+'.png';
   const body=$('#printBody');
-  body.innerHTML=`<p class="pr-hint">손으로 쓴 다이어리에 붙이는 응급용이에요. <b>저장·공유</b>로 프린터 앱에서 열어 인쇄하거나, <b>인쇄</b>를 눌러주세요. (사진은 빠지고 글씨만 나와요)</p>
+  body.innerHTML=`<p class="pr-hint">미니 프린터로 뽑는 순서: <b>갤러리에 저장</b> → 프린터 앱의 <b>‘이미지 인쇄’</b>에서 이 사진을 골라 인쇄하세요. (사진은 빠지고 글씨만 나와요)</p>
    <div class="pr-preview"><img src="${url}" alt="인쇄 미리보기"></div>
-   <div class="pr-btns"><button class="btn primary" id="prShare" type="button">저장 · 공유</button><button class="btn" id="prPrint" type="button">인쇄</button></div>`;
+   <button class="btn primary pr-save" id="prSave" type="button">갤러리에 저장</button>
+   <div class="pr-btns" style="margin-top:8px"><button class="btn" id="prShare" type="button">저장 · 공유</button><button class="btn" id="prPrint" type="button">인쇄</button></div>`;
+  $('#prSave').onclick=()=>saveSlip(cv);
   $('#prShare').onclick=()=>shareSlip(cv);
   $('#prPrint').onclick=()=>printSlip(url);
   openModal('#printModal');
@@ -3545,6 +3548,14 @@ function shareSlip(cv){
     }catch(err){if(err&&err.name==='AbortError')return;}
     try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('이미지로 저장했어요 · 프린터 앱에서 열어 인쇄하세요');}
     catch(e2){toast('저장을 지원하지 않는 환경이에요');}
+  },'image/png');
+}
+function saveSlip(cv){
+  const name=_slipName||'흔적.png';
+  cv.toBlob(blob=>{
+    if(!blob){toast('이미지를 만들지 못했어요');return;}
+    try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('사진으로 저장했어요 · 프린터 앱 ‘이미지 인쇄’에서 고르세요');}
+    catch(e){toast('저장을 지원하지 않는 환경이에요');}
   },'image/png');
 }
 function printSlip(url){
@@ -3579,10 +3590,12 @@ function openDateSticker(date){
   _slipName='흔적_날짜_'+date+'.png';
   const body=$('#printBody');if(!body)return;
   const canRefresh=state.settings.weather&&state.settings.weather.lat!=null;
-  body.innerHTML=`<p class="pr-hint">날짜·시각·날씨만 담은 스티커예요. 다이어리 날짜칸에 붙이기 좋아요. 시간은 <b>지금 뽑는 시각</b>이에요. <b>저장·공유</b>로 프린터 앱에서 열거나 <b>인쇄</b>를 눌러주세요.</p>
+  body.innerHTML=`<p class="pr-hint">날짜·시각·날씨만 담은 스티커예요(다이어리 날짜칸용). 시간은 <b>지금 뽑는 시각</b>이에요. 미니 프린터로는 <b>갤러리에 저장</b> → 프린터 앱 <b>‘이미지 인쇄’</b>에서 골라 인쇄하세요.</p>
    <div class="pr-preview"><img src="${url}" alt="날짜 스티커 미리보기"></div>
-   <div class="pr-btns"><button class="btn primary" id="prShare" type="button">저장 · 공유</button><button class="btn" id="prPrint" type="button">인쇄</button></div>
+   <button class="btn primary pr-save" id="prSave" type="button">갤러리에 저장</button>
+   <div class="pr-btns" style="margin-top:8px"><button class="btn" id="prShare" type="button">저장 · 공유</button><button class="btn" id="prPrint" type="button">인쇄</button></div>
    ${canRefresh?'<p style="text-align:center;margin-top:10px"><button class="btn ghost" id="prWxRefresh" type="button">날씨 새로고침</button></p>':''}`;
+  $('#prSave').onclick=()=>saveSlip(cv);
   $('#prShare').onclick=()=>shareSlip(cv);
   $('#prPrint').onclick=()=>printSlip(url);
   const rf=$('#prWxRefresh');if(rf)rf.onclick=async()=>{await maybeFetchWeather(true);openDateSticker(date);};
@@ -3907,7 +3920,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.127';
+const APP_VER='4.128';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
