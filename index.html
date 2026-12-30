@@ -1245,10 +1245,12 @@ input.field-in,select.field-in{width:100%}
       <div class="ctrl exp-ctrl"><div class="exp-range"><label>시작<input type="date" class="field-in exp-date" id="expFrom"></label><span class="exp-tilde">~</span><label>끝<input type="date" class="field-in exp-date" id="expTo"></label></div><div class="exp-btns"><button class="btn" id="exportMd">Markdown</button><button class="btn" id="exportPdf"><svg class="icon sm"><use href="#i-down"/></svg>PDF 출력</button></div></div></div>
     <div class="set-row"><div class="lbl"><b>휴지통</b><p>삭제한 기록은 30일간 보관됩니다. 여기서 복원하거나 완전히 지울 수 있어요.</p></div>
       <div class="ctrl"><button class="btn" id="openTrash">휴지통 열기 <span id="trashCount"></span></button></div></div>
+    <div class="set-row"><div class="lbl"><b>되돌림 지점 (자동 백업)</b><p>앱을 열 때와 기록이 줄어들 때 이 기기에 자동으로 안전 지점을 저장해요. 뭔가 사라지면 여기서 되살릴 수 있어요.</p></div>
+      <div class="ctrl"><button class="btn" id="openRP">되돌림 지점 열기 <span id="rpCount"></span></button></div></div>
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.128 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.129 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1351,6 +1353,12 @@ input.field-in,select.field-in{width:100%}
     <button class="iconbtn close" aria-label="닫기"><svg class="icon"><use href="#i-x"/></svg></button></header>
   <div class="dbody" id="trashBody"></div>
 </article></div>
+<!-- Restore points -->
+<div class="modal" id="rpModal"><article class="dialog wide">
+  <header class="dhead"><div><h3>되돌림 지점</h3><div class="sub">앱을 열 때·기록이 줄 때 이 기기에 자동 저장된 안전 지점이에요. 사라진 기록을 되살릴 수 있어요.</div></div>
+    <button class="iconbtn close" aria-label="닫기"><svg class="icon"><use href="#i-x"/></svg></button></header>
+  <div class="dbody" id="rpBody"></div>
+</article></div>
 <!-- Summary history -->
 <div class="modal" id="sumHistModal"><article class="dialog wide">
   <header class="dhead"><div><h3>이전 정리본</h3><div class="sub" id="sumHistSub"></div></div>
@@ -1430,6 +1438,7 @@ function idb(store,mode){return db.transaction(store,mode).objectStore(store)}
 function idbGet(store,key){return new Promise((res,rej)=>{const r=idb(store,'readonly').get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function idbPut(store,key,val){return new Promise((res,rej)=>{const t=idb(store,'readwrite');t.put(val,key);t.transaction.oncomplete=()=>res();t.transaction.onerror=()=>rej(t.transaction.error)})}
 function idbDel(store,key){return new Promise((res,rej)=>{const t=idb(store,'readwrite');t.delete(key);t.transaction.oncomplete=()=>res();t.transaction.onerror=()=>rej(t.transaction.error)})}
+function idbKeys(store){return new Promise((res,rej)=>{const r=idb(store,'readonly').getAllKeys();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error)})}
 function idbAll(store){return new Promise((res,rej)=>{const s=idb(store,'readonly');const keys=s.getAllKeys(),vals=s.getAll();const out={};let n=0;
   const done=()=>{if(++n===2){(keys.result||[]).forEach((k,i)=>out[k]=vals.result[i]);res(out)}};
   keys.onsuccess=done;vals.onsuccess=done;keys.onerror=()=>rej(keys.error);vals.onerror=()=>rej(vals.error)})}
@@ -1534,6 +1543,60 @@ async function loadDoc(){
   let safety=null;try{const sf=localStorage.getItem(LS_KEY+'_safety');safety=sf?JSON.parse(sf):null;}catch(e){}
   if(main&&safety&&docStamp(safety)>docStamp(main)){recoveredFromSafety=true;return safety;}
   return main||safety||null;
+}
+/* ---------- 자동 되돌림 지점: 사라져도 되살릴 수 있는 로컬 안전 백업(동기화와 무관, 이 기기에만) ---------- */
+const RP_MAX=12;
+function rpActiveCount(d){return ((d&&d.entries)||[]).filter(e=>!e.deletedAt).length;}
+async function listRestorePoints(){
+  if(storageMode!=='idb')return [];
+  try{
+    const keys=(await idbKeys('doc')).filter(k=>typeof k==='string'&&k.slice(0,3)==='rp:');
+    const out=[];
+    for(const k of keys){const v=await idbGet('doc',k);if(v&&v.doc)out.push({key:k,at:v.at||0,n:(v.n!=null?v.n:rpActiveCount(v.doc)),ds:v.ds||0});}
+    out.sort((a,b)=>b.at-a.at);return out;
+  }catch(e){return [];}
+}
+async function pruneRestorePoints(){try{const l=await listRestorePoints();for(let i=RP_MAX;i<l.length;i++)await idbDel('doc',l[i].key);}catch(e){}}
+async function saveRestorePoint(){
+  if(storageMode!=='idb'||!state||!state.entries)return;
+  try{
+    const {_photos,...doc}=state;
+    const ds=docStamp(doc), n=rpActiveCount(doc);
+    const l=await listRestorePoints();
+    if(l.length){const top=await idbGet('doc',l[0].key);if(top&&top.ds===ds&&top.n===n)return;} // 내용 변화 없으면 생략
+    await idbPut('doc','rp:'+Date.now(),{at:Date.now(),n,ds,doc});
+    await pruneRestorePoints();
+  }catch(e){console.warn('되돌림 지점 저장 실패',e);}
+}
+async function restoreFromRP(key){
+  let v=null;try{v=await idbGet('doc',key);}catch(e){}
+  if(!v||!v.doc){toast('되돌림 지점을 찾지 못했어요');return;}
+  if(!confirm('이 되돌림 지점에 있던 기록을 지금 데이터에 되살릴까요?\n지금 있는 기록은 그대로 두고, 사라졌거나 삭제된 기록만 다시 가져와요.'))return;
+  try{
+    await saveRestorePoint(); // 되돌리기 직전 상태도 보관(안전)
+    const snap=v.doc, now=Date.now(); let n=0;
+    const have=new Map((state.entries||[]).map(e=>[e.id,e]));
+    (snap.entries||[]).forEach(se=>{
+      if(se.deletedAt)return; // 그 시점에 이미 삭제됐던 건 되살리지 않음
+      if(state.tomb)delete state.tomb['ent:'+se.id]; // 완전삭제 표식 제거 → 동기화로 다시 지워지지 않게
+      const cur=have.get(se.id);
+      if(!cur){const e=Object.assign({},se);e.deletedAt=null;e.updatedAt=now;state.entries.push(e);n++;}
+      else if(cur.deletedAt){cur.deletedAt=null;cur.updatedAt=now;n++;}
+    });
+    state.notes=state.notes||[];
+    const haveN=new Map(state.notes.map(x=>[x.id,x]));
+    (snap.notes||[]).forEach(sn=>{
+      if(sn.deletedAt)return;
+      if(state.tomb)delete state.tomb['note:'+sn.id];
+      const cur=haveN.get(sn.id);
+      if(!cur){const x=Object.assign({},sn);x.deletedAt=null;x.updatedAt=now;state.notes.push(x);n++;}
+      else if(cur.deletedAt){cur.deletedAt=null;cur.updatedAt=now;n++;}
+    });
+    migrate();bulkOp=true;await saveNow();bulkOp=false;
+    if(syncOn)scheduleCloudPush();
+    refreshCurrent();renderSettings();closeModal('#rpModal');
+    toast(n?`${n}개를 되살렸어요.`:'되살릴 기록이 없었어요 (이미 다 있어요).');
+  }catch(e){toast('되살리기 실패: '+((e&&e.message)||e));}
 }
 /* ---------- entry helpers ---------- */
 const TRASH_DAYS=30;
@@ -2726,6 +2789,7 @@ function renderSettings(){
   $('#modelInput').value=s.model||'';
   const lb=$('#lastBackupText');if(lb)lb.textContent=s.lastBackupAt?new Date(s.lastBackupAt).toLocaleString('ko-KR'):'아직 백업하지 않았습니다.';
   const tc=$('#trashCount');if(tc){const n=trashedEntries().length;tc.textContent=n?`(${n})`:'';}
+  updateRpCount();
   renderSyncSettings();
   renderWeatherSettings();
   renderTagManage();
@@ -3404,6 +3468,20 @@ function openTrash(){
   $$('#trashBody [data-npurge]').forEach(b=>b.onclick=()=>{const n=findNote(b.dataset.npurge);if(n&&confirm('이 서랍 노트를 완전히 삭제할까요? 되돌릴 수 없습니다.')){tombSet('note',n.id);state.notes=(state.notes||[]).filter(x=>x.id!==n.id);state.lastDeleteAt=Date.now();scheduleSave();openTrash();if(currentView==='notes')renderNotes();renderSettings();toast('완전히 삭제했어요.');}});
   openModal('#trashModal');
 }
+async function updateRpCount(){try{const c=$('#rpCount');if(!c)return;const l=await listRestorePoints();c.textContent=l.length?`(${l.length})`:'';}catch(e){}}
+async function openRP(){
+  openModal('#rpModal');
+  const body=$('#rpBody');if(body)body.innerHTML='<div class="empty">불러오는 중…</div>';
+  const list=await listRestorePoints();
+  if(!list.length){if(body)body.innerHTML=`<div class="empty">${icon('i-restore')}<b>아직 되돌림 지점이 없어요.</b><p class="help" style="margin-top:6px">앱을 열면 자동으로 쌓여요.</p></div>`;return;}
+  const rows=list.map(p=>{
+    const when=new Date(p.at).toLocaleString('ko-KR',{month:'long',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
+    return `<div class="trash-item"><div><div class="t-text">${esc(when)}</div><div class="t-meta">기록 ${p.n}개 보관</div></div>
+      <div class="t-actions"><button class="btn sm" data-rp="${esc(p.key)}"><svg class="icon sm"><use href="#i-restore"/></svg>되살리기</button></div></div>`;
+  }).join('');
+  if(body)body.innerHTML=rows;
+  $$('#rpBody [data-rp]').forEach(b=>b.onclick=()=>restoreFromRP(b.dataset.rp));
+}
 /* live suggest update while typing original */
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='edOriginal'){const en=findEntry(editingEntry);if(en)renderSuggest(en);}});
 /* ---------- day modal ---------- */
@@ -3686,6 +3764,7 @@ $('#importJson').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)
     try{const data=JSON.parse(r.result);
       if(!data.doc||!Array.isArray(data.doc.entries))throw new Error('형식이 올바르지 않습니다.');
       if(!confirm('현재 기록을 이 백업으로 덮어씁니다. 계속할까요?\n(먼저 현재 데이터를 백업하는 걸 권장해요.)'))return;
+      await saveRestorePoint(); // 덮어쓰기 직전 상태를 되돌림 지점으로 보관
       const keepKey=state.settings.apiKey; // 현재 기기의 API 키는 복원에 영향받지 않음
       // wipe photos in idb
       if(storageMode==='idb'){const cur=await allPhotos();for(const id in cur)await delPhoto(id);}
@@ -3873,6 +3952,7 @@ async function importZipFile(file){
   const bN=doc.entries.filter(e=>!e.deletedAt).length;
   const bP=Object.keys(files).filter(k=>/^photos\/.+/.test(k)).length;
   if(!confirm(`이 백업으로 복원할까요?\n\n· 백업 시점: ${bDate}\n· 기록 ${bN}개 · 사진 ${bP}장\n\n지금의 현재 기록은 이 백업으로 덮어써집니다.\n(먼저 현재 데이터를 백업하는 걸 권장해요.)`))return;
+  await saveRestorePoint(); // 덮어쓰기 직전 상태를 되돌림 지점으로 보관
   const keepKey=state.settings.apiKey; // 현재 기기의 API 키는 복원에 영향받지 않음
   if(storageMode==='idb'){const cur=await allPhotos();for(const id in cur)await delPhoto(id);}
   photoCache.clear();
@@ -3885,6 +3965,7 @@ $('#importZip').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)im
 $('#resetAll').onclick=async()=>{
   if(!confirm('정말 모든 기록을 삭제할까요? 되돌릴 수 없습니다.'))return;
   if(!confirm('마지막 확인입니다. 백업 없이 전부 지웁니다.'))return;
+  await saveRestorePoint(); // 초기화 직전 상태를 되돌림 지점으로 보관(초기화해도 되돌림 지점은 남아요)
   if(storageMode==='idb'){const cur=await allPhotos();for(const id in cur)await delPhoto(id);}
   photoCache.clear();state=defaultDoc();bulkOp=true;await saveNow();bulkOp=false;applyTheme();refreshCurrent();renderTagFilter();toast('초기화했어요.');
 };
@@ -3892,6 +3973,7 @@ $('#resetAll').onclick=async()=>{
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('.nav-btn');if(!b)return;if(b.dataset.view==='more')openModal('#moreSheet');else switchView(b.dataset.view);});
 $('#moreSheet').addEventListener('click',e=>{const b=e.target.closest('[data-goto]');if(b){closeModal('#moreSheet');switchView(b.dataset.goto);}});
 $('#openTrash').onclick=openTrash;
+{const _rp=$('#openRP');if(_rp)_rp.onclick=openRP;}
 $('#swTags').onchange=e=>{state.settings.showTimelineTags=e.target.checked;scheduleSave();};
 $('#swTodos').onchange=e=>{state.settings.showTodos=e.target.checked;scheduleSave();renderTodos();};
 $('#swVoice').onchange=e=>{state.settings.voiceAutoSave=e.target.checked;scheduleSave();};
@@ -3920,7 +4002,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.128';
+const APP_VER='4.129';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
@@ -4036,6 +4118,7 @@ function fullSig(d){return docSig(d)+':'+Object.keys((d&&d.routineLog)||{}).leng
 async function applyCloud(cloud){
   const before=fullSig(state);
   const merged=mergeDocs(cloudPayload(),cloud);
+  try{if(rpActiveCount(merged)<rpActiveCount(state))await saveRestorePoint();}catch(e){} // 병합으로 기록이 줄면 현재 상태를 안전 보관
   const keepKey=state.settings.apiKey,keepPhotos=state._photos;
   state=Object.assign(defaultDoc(),merged);
   state.settings=Object.assign(defaultDoc().settings,merged.settings||{});
@@ -4068,7 +4151,11 @@ async function runPush(){
       const snap=await tx.get(ref);
       let cloud=null,cloudBlob=null;
       const oldN=snap.exists?(snap.get('n')||0):0,oldRev=snap.exists?(snap.get('rev')||''):'';
-      if(snap.exists){cloudBlob=await readCloudBlob(snap,r=>tx.get(r));try{cloud=JSON.parse(cloudBlob||'null');}catch(e){}}
+      if(snap.exists){
+        cloudBlob=await readCloudBlob(snap,r=>tx.get(r));
+        try{cloud=JSON.parse(cloudBlob||'null');}catch(e){cloud=null;}
+        if(!cloud&&cloudBlob&&cloudBlob.length>2)throw new Error('cloud-unreadable'); // 클라우드에 내용이 있는데 못 읽으면 덮어쓰지 말고 재시도(다른 기기 기록 보호)
+      }
       const merged=cloud?mergeDocs(cloudPayload(),cloud):cloudPayload();
       const blob=JSON.stringify(merged);
       if(blob===cloudBlob)return; // 이미 같으면 쓰지 않음(무한루프 방지)
@@ -4189,6 +4276,7 @@ async function init(){
   maybeAutoYesterday();
   appReady=true;
   _lastSettingsHash=settingsHash();
+  saveRestorePoint(); // 앱을 열 때의 상태를 안전 지점으로 보관(동기화 전에)
   setupSync();
   ensureKatex();
 }
