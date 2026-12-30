@@ -1072,6 +1072,7 @@ input.field-in,select.field-in{width:100%}
   <input type="file" id="photoInput" accept="image/*" multiple class="hidden">
   <div id="backupNote"></div>
   <div id="yestNote"></div>
+  <div id="recapNote"></div>
   <div id="onThisDay"></div>
   <div id="todaySummary"></div>
   <section id="todoSection">
@@ -1176,6 +1177,7 @@ input.field-in,select.field-in{width:100%}
   <div class="notes-bar">
     <button class="btn primary" id="noteNew"><svg class="icon sm"><use href="#i-plus"/></svg>새 노트</button>
     <button class="btn" id="notePaste"><svg class="icon sm"><use href="#i-clip"/></svg>붙여넣기로</button>
+    <button class="btn" id="noteRecap"><svg class="icon sm"><use href="#i-note"/></svg>한 해 돌아보기</button>
     <div class="notes-search"><svg class="icon sm"><use href="#i-search"/></svg><input id="noteFilter" placeholder="서랍 안에서 찾기…" autocomplete="off"></div>
   </div>
   <div id="notesBody"></div>
@@ -1250,7 +1252,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.129 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.130 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1358,6 +1360,12 @@ input.field-in,select.field-in{width:100%}
   <header class="dhead"><div><h3>되돌림 지점</h3><div class="sub">앱을 열 때·기록이 줄 때 이 기기에 자동 저장된 안전 지점이에요. 사라진 기록을 되살릴 수 있어요.</div></div>
     <button class="iconbtn close" aria-label="닫기"><svg class="icon"><use href="#i-x"/></svg></button></header>
   <div class="dbody" id="rpBody"></div>
+</article></div>
+<!-- Year recap picker -->
+<div class="modal" id="recapPickModal"><article class="dialog">
+  <header class="dhead"><div><h3>한 해 돌아보기</h3><div class="sub">조용히 한 해를 돌아보고 서랍에 담아둬요.</div></div>
+    <button class="iconbtn close" aria-label="닫기"><svg class="icon"><use href="#i-x"/></svg></button></header>
+  <div class="dbody" id="recapPickBody"></div>
 </article></div>
 <!-- Summary history -->
 <div class="modal" id="sumHistModal"><article class="dialog wide">
@@ -1823,6 +1831,7 @@ function renderToday(){
   renderFirstRun();
   renderBackupNote();
   renderYesterdayNote(today);
+  renderYearRecapPrompt(today);
   renderOnThisDay();
   renderTodos();
   renderGood();
@@ -2659,6 +2668,101 @@ function noteRowHtml(n){
   else{const fl=(n.body||'').split('\n').map(l=>l.trim()).find(l=>l)||'';label=fl?`<span class="nr-empty">${esc(stripRich(fl).slice(0,80))}</span>`:'<span class="nr-empty">(빈 노트)</span>';}
   return `<button class="note-row${n.pinned?' pinned':''}" data-note="${esc(n.id)}"><span class="nr-pin">${icon('i-flag')}</span><span class="nr-title">${label}</span><span class="nr-when">${noteWhen(n)}</span></button>`;
 }
+/* ---------- 한 해 돌아보기(연말 회고): 올해의 흔적을 조용한 편지로 서랍에 담기 ---------- */
+function _recapDate(ds){const m=String(ds).slice(5,7),d=String(ds).slice(8,10);return `${+m}월 ${+d}일`;}
+function _recapScene(e){
+  if(e.analysis&&e.analysis.title)return stripRich(e.analysis.title).trim();
+  const t=stripRich(e.original||'').replace(/\s+/g,' ').trim();
+  if(t)return t.length>72?t.slice(0,72)+'…':t;
+  return (e.photos&&e.photos.length)?'사진으로 남긴 날':'조용히 지나간 하루';
+}
+function _recapScore(e){return (e.analysis&&e.analysis.title?100000:0)+stripRich(e.original||'').length;}
+function _recapSpread(arr,max){if(arr.length<=max)return arr.slice();const out=[],step=arr.length/max;for(let i=0;i<max;i++)out.push(arr[Math.floor(i*step)]);return out;}
+function buildYearRecap(year){
+  year=String(year);
+  const ents=activeEntries().filter(e=>String(e.date||'').slice(0,4)===year);
+  const title=`${year}년, 당신의 흔적`;
+  const L=[`# ${year}년, 당신의 흔적`,''];
+  const days=new Set(ents.map(e=>e.date));
+  const photoN=ents.reduce((s,e)=>s+((e.photos||[]).length),0);
+  if(ents.length){
+    L.push('올해도 흔적을 남겨줘서 고마워요.');
+    let s=`${year}년, {{gold:${days.size}일}}의 날에 걸쳐 {{gold:${ents.length}개}}의 기록을 남겼어요.`;
+    if(photoN)s+=` 사진 ${photoN}장도 함께였어요.`;
+    L.push(s,'');
+  }else{
+    L.push(`${year}년엔 남긴 기록이 많지 않았어요. 그래도 괜찮아요 — 지나온 것만으로 충분해요.`,'');
+  }
+  const seasons=[['봄',[3,4,5]],['여름',[6,7,8]],['가을',[9,10,11]],['겨울',[12,1,2]]];
+  const sc=[];
+  seasons.forEach(([nm,mo])=>{
+    const cand=ents.filter(e=>mo.includes(+String(e.date).slice(5,7)));
+    if(!cand.length)return;
+    cand.sort((a,b)=>_recapScore(b)-_recapScore(a));
+    const e=cand[0];
+    sc.push(`### ${nm}`,`${_recapDate(e.date)} · ${_recapScene(e)}`,'');
+  });
+  if(sc.length)L.push('---','','## 계절이 담긴 장면','',...sc);
+  const goods=[];
+  Object.keys(state.good||{}).forEach(d=>{if(String(d).slice(0,4)===year)(state.good[d]||[]).forEach(t=>{if(t&&t.trim())goods.push(t.trim());});});
+  const gp=_recapSpread(goods,10);
+  if(gp.length)L.push('---','','## 올해 좋았던 일','',...gp.map(t=>`- ${t}`),'');
+  const tally={};ents.forEach(e=>(e.tags||[]).forEach(t=>{tally[t]=(tally[t]||0)+1;}));
+  const top=Object.keys(tally).sort((a,b)=>tally[b]-tally[a]).slice(0,6);
+  if(top.length)L.push('---','','## 자주 떠올린 것들','',top.map(t=>`#${t}`).join('  ·  '),'');
+  const quotes=[];ents.forEach(e=>{if(e.analysis&&Array.isArray(e.analysis.quotes))e.analysis.quotes.forEach(q=>{if(q&&q.trim())quotes.push(q.trim());});});
+  const qp=_recapSpread(quotes,5);
+  if(qp.length)L.push('---','','## 남겨둘 말','',...qp.map(q=>`- “${q}”`),'');
+  const cmts=[];Object.keys(state.comments||{}).forEach(d=>{if(String(d).slice(0,4)===year)(state.comments[d]||[]).forEach(c=>{if(c&&c.text&&c.text.trim())cmts.push(c.text.trim());});});
+  const cp=_recapSpread(cmts,5);
+  if(cp.length)L.push('---','','## 그때의 나에게 건넨 말','',...cp.map(t=>`- ${t}`),'');
+  const dds=(state.ddays||[]).filter(x=>x&&String(x.date||'').slice(0,4)===year).sort((a,b)=>a.date<b.date?-1:1);
+  if(dds.length)L.push('---','','## 함께 지나온 날들','',...dds.slice(0,8).map(x=>`- ${x.title} (${_recapDate(x.date)})`),'');
+  L.push('---','');
+  L.push(`어떤 날은 적기 벅찼을 거예요. 그 날들까지 포함해서, 당신은 ${year}년을 지나왔어요.`,'');
+  L.push(`${+year+1}년에도, 적고 싶은 만큼만 남겨요. 🌙`);
+  return {title,body:L.join('\n')};
+}
+function createYearRecap(year){
+  year=String(year||new Date().getFullYear());
+  const {title,body}=buildYearRecap(year);
+  const now=Date.now();
+  state.notes=state.notes||[];
+  const ex=state.notes.find(n=>!n.deletedAt&&n.recapYear===year);
+  let id;
+  if(ex){ex.title=title;ex.body=body;ex.updatedAt=now;ex.pinned=true;id=ex.id;}
+  else{id=uid();state.notes.push({id,title,body,tags:['돌아보기'],pinned:true,recapYear:year,createdAt:now,updatedAt:now,deletedAt:null});}
+  if(state.settings.tags&&!state.settings.tags.includes('돌아보기'))state.settings.tags.push('돌아보기');
+  const box=$('#recapNote');if(box){box.className='';box.innerHTML='';}
+  scheduleSave();switchView('notes');setTimeout(()=>viewNote(id),60);
+  toast(ex?'올해의 흔적을 다시 정리했어요.':'서랍에 올해의 흔적을 담아뒀어요.');
+}
+function renderYearRecapPrompt(today){
+  const box=$('#recapNote');if(!box)return;
+  const d=parseYmd(today),y=d.getFullYear(),mo=d.getMonth()+1,day=d.getDate();
+  let year=null;
+  if(mo===12&&day>=24)year=String(y);
+  else if(mo===1&&day<=7)year=String(y-1);
+  const show=year&&state.settings.recapDismissed!==year
+    &&!((state.notes||[]).some(n=>!n.deletedAt&&n.recapYear===year))
+    &&activeEntries().some(e=>String(e.date||'').slice(0,4)===year);
+  if(!show){box.className='';box.innerHTML='';return;}
+  box.className='yest-note';
+  box.innerHTML=`<span>${year}년이 저물어가요. 올해를 조용히 돌아볼까요? 서랍에 한 편의 글로 담아둘게요.</span><span class="yest-actions"><button class="btn sm" id="recapBtn"><svg class="icon sm"><use href="#i-note"/></svg>${year} 돌아보기</button><button class="btn ghost sm" id="recapDismiss">나중에</button></span>`;
+  $('#recapBtn').onclick=()=>createYearRecap(year);
+  $('#recapDismiss').onclick=()=>{state.settings.recapDismissed=year;scheduleSave();box.className='';box.innerHTML='';};
+}
+function openRecapPicker(){
+  const years=[...new Set(activeEntries().map(e=>String(e.date||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
+  if(!years.length){toast('아직 돌아볼 기록이 없어요.');return;}
+  if(years.length===1){createYearRecap(years[0]);return;}
+  const body=$('#recapPickBody');
+  if(body){
+    body.innerHTML=`<p class="pr-hint">어느 해를 돌아볼까요? 서랍에 한 편의 글로 담아둘게요.</p>`+years.map(y=>`<button class="btn" style="width:100%;justify-content:center;margin-bottom:8px" data-ry="${y}">${y}년 돌아보기</button>`).join('');
+    $$('#recapPickBody [data-ry]').forEach(b=>b.onclick=()=>{closeModal('#recapPickModal');createYearRecap(b.dataset.ry);});
+  }
+  openModal('#recapPickModal');
+}
 function renderNotes(){
   const body=$('#notesBody');if(!body)return;
   const all=activeNotes();
@@ -2732,6 +2836,7 @@ function deleteNoteFromEditor(){
   showUndoToast('서랍에서 지웠어요',()=>{const nn=findNote(id);if(nn){nn.deletedAt=null;nn.updatedAt=Date.now();scheduleSave();if(currentView==='notes')renderNotes();}});
 }
 $('#noteNew').onclick=()=>openNote(null);
+{const _nr=$('#noteRecap');if(_nr)_nr.onclick=openRecapPicker;}
 $('#noteSave').onclick=saveNoteFromEditor;
 $('#noteDelete').onclick=deleteNoteFromEditor;
 $('#notePin').onclick=()=>{notePinned=!notePinned;renderNotePin();};
@@ -4002,7 +4107,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.129';
+const APP_VER='4.130';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
@@ -4023,7 +4128,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const FIREBASE_CONFIG={apiKey:"AIzaSyCHxER0mBk7iIZ2lnXVStVQ7VhIycWKTt8",authDomain:"heunjeok-d821e.firebaseapp.com",projectId:"heunjeok-d821e",storageBucket:"heunjeok-d821e.firebasestorage.app",messagingSenderId:"466690526331",appId:"1:466690526331:web:23d274d54edb9fa527a6de"};
 let fbApp=null,fbAuth=null,fbDb=null,snapUnsub=null,pushTimer=null,pushing=false,pushDirty=false;
 /* 의미 있는 설정만 해시로 감시 → 실제로 바뀔 때만 동기화 우선순위(updatedAt) 갱신 */
-function settingsHash(){try{const s=state.settings||{};return JSON.stringify({routine:s.routine,marks:s.marks,habits:s.habits,spendChannels:s.spendChannels,tags:s.tags,theme:s.theme,showTimelineTags:s.showTimelineTags,showTodos:s.showTodos,voiceAutoSave:s.voiceAutoSave,autoYesterday:s.autoYesterday,yestDismissed:s.yestDismissed,weather:s.weather});}catch(e){return'';}}
+function settingsHash(){try{const s=state.settings||{};return JSON.stringify({routine:s.routine,marks:s.marks,habits:s.habits,spendChannels:s.spendChannels,tags:s.tags,theme:s.theme,showTimelineTags:s.showTimelineTags,showTodos:s.showTodos,voiceAutoSave:s.voiceAutoSave,autoYesterday:s.autoYesterday,yestDismissed:s.yestDismissed,weather:s.weather,recapDismissed:s.recapDismissed});}catch(e){return'';}}
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.async=true;s.onload=res;s.onerror=()=>rej(new Error('load '+src));document.head.appendChild(s);});}
 async function ensureFirebase(){if(window.firebase&&window.firebase.firestore)return true;const b='https://www.gstatic.com/firebasejs/10.12.5/';await loadScript(b+'firebase-app-compat.js');await loadScript(b+'firebase-auth-compat.js');await loadScript(b+'firebase-firestore-compat.js');return !!(window.firebase&&window.firebase.firestore);}
 async function setupSync(){
