@@ -1252,7 +1252,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.131 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.132 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -2816,7 +2816,7 @@ function viewNote(id){
   viewingNote=id;
   const title=(n.title||'').trim(), bodyv=n.body||'';
   const h=$('#noteViewTitle');h.innerHTML=title?renderRich(title):'노트';
-  $('#noteViewSub').textContent=noteWhen(n);
+  $('#noteViewSub').textContent=noteWhen(n)+' '+hm(new Date(n.updatedAt||n.createdAt||Date.now()));
   $('#noteViewBody').innerHTML=bodyv.trim()?renderRich(bodyv):'<span style="color:var(--muted)">(빈 노트)</span>';
   const tags=(n.tags||[]);
   $('#noteViewTags').innerHTML=tags.length?tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join(''):'';
@@ -4129,7 +4129,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.131';
+const APP_VER='4.132';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
