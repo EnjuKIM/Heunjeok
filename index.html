@@ -1266,7 +1266,7 @@ input.field-in,select.field-in{width:100%}
     <div class="set-row"><div class="lbl"><b>전체 초기화</b><p>모든 기록을 삭제합니다. 되돌릴 수 없습니다.</p></div>
       <div class="ctrl"><button class="btn danger" id="resetAll">초기화</button></div></div>
   </div>
-  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.133 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
+  <p class="help" style="text-align:center;margin-top:6px">흔적 v4.134 · 로그인하면 기기 간 자동 동기화(사진 포함) · 기록은 이 기기(및 로그인 시 클라우드)에 보관됩니다 · ZIP 백업을 정기적으로 받아두세요.</p>
 </section>
 </main>
 <!-- Conversation modal -->
@@ -1864,7 +1864,7 @@ function todosOf(date){return (state.todos&&state.todos[date])||[];}
 function saveTodosFor(date,arr){if(!state.todos)state.todos={};if(arr.length)state.todos[date]=arr;else delete state.todos[date];scheduleSave();}
 function addTodo(text){const t=(text||'').trim();if(!t)return;const date=nowYmd();const arr=todosOf(date).slice();arr.push({id:uid(),text:t,done:false,createdAt:Date.now()});saveTodosFor(date,arr);renderTodos();}
 function toggleTodo(id,date){date=date||nowYmd();saveTodosFor(date,todosOf(date).map(x=>x.id===id?{...x,done:!x.done,updatedAt:Date.now()}:x));afterTodoChange(date);}
-function delTodo(id,date){date=date||nowYmd();state.lastDeleteAt=Date.now();saveTodosFor(date,todosOf(date).filter(x=>x.id!==id));afterTodoChange(date);}
+function delTodo(id,date){date=date||nowYmd();tombSet('todo',id);state.lastDeleteAt=Date.now();saveTodosFor(date,todosOf(date).filter(x=>x.id!==id));afterTodoChange(date);}
 function migrateTodo(id){
   const date=nowYmd(), tmr=addDays(date,1);
   const arr=todosOf(date); const t=arr.find(x=>x.id===id);
@@ -4159,7 +4159,7 @@ async function reloadFromStorage(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadFromStorage();});
 window.addEventListener('focus',reloadFromStorage);
 /* ---------- 자동 업데이트: 폰 홈화면 앱이 예전 버전을 계속 보여주지 않도록, 서버의 새 버전을 확인해 새로고침 ---------- */
-const APP_VER='4.133';
+const APP_VER='4.134';
 async function checkAppUpdate(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
@@ -4360,6 +4360,7 @@ function mergeDocs(a,b){
   out.summaries=mergeByTime(a.summaries,b.summaries,'generatedAt');
   out.weekly=mergeByTime(a.weekly,b.weekly,'generatedAt');
   out.todos=mergeTodos(a.todos,b.todos);
+  for(const k in out.todos){out.todos[k]=out.todos[k].filter(t=>{const tb=out.tomb['todo:'+t.id];return !tb||(t.updatedAt||t.createdAt||0)>tb;});if(!out.todos[k].length)delete out.todos[k];}
   out.good=mergeGood(a.good,b.good);
   for(const k in out.good){out.good[k]=out.good[k].filter(txt=>!out.tomb['good:'+k+'|'+txt]);if(!out.good[k].length)delete out.good[k];}
   out.important=mergeImportant(a.important,b.important);
